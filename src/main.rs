@@ -15,11 +15,13 @@
 
 #![feature(once_cell)]
 
+mod error;
+
+use crate::error::Error;
+
 use std::collections::HashMap;
 use std::convert::TryFrom;
 use std::env::args;
-use std::error::Error as StdError;
-use std::fmt;
 use std::iter::IntoIterator;
 use std::ops::ControlFlow;
 use std::process::exit;
@@ -28,7 +30,7 @@ use std::sync::{LazyLock, Mutex};
 use env_logger;
 use futures::stream::StreamExt;
 use log::{debug, error, info};
-use tokio_xmpp::{Component, Error as TokioXMPPError};
+use tokio_xmpp::Component;
 use xmpp_parsers::{
     disco::{DiscoInfoQuery, DiscoInfoResult, Feature, Identity},
     iq::{Iq, IqType},
@@ -42,31 +44,6 @@ use xmpp_parsers::{
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
     BareJid, Element, FullJid, Jid,
 };
-
-#[derive(Debug)]
-enum Error {
-    MismatchJids(Jid),
-    NickAlreadyAssigned(String),
-    XMPPError(TokioXMPPError),
-}
-
-impl StdError for Error {}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::MismatchJids(err) => write!(f, "Mismatch Jids: {}", err),
-            Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {}", err),
-            Error::XMPPError(err) => write!(f, "XMPP error: {}", err),
-        }
-    }
-}
-
-impl From<TokioXMPPError> for Error {
-    fn from(err: TokioXMPPError) -> Error {
-        Error::XMPPError(err)
-    }
-}
 
 async fn send_stanza<E: Into<Element>>(component: &mut Component, el: E) -> Result<(), Error> {
     let el: Element = el.into();
