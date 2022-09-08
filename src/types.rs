@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+use crate::component::ComponentTrait;
 use crate::error::Error;
 
 use std::collections::HashMap;
@@ -20,7 +21,6 @@ use std::iter::IntoIterator;
 use std::sync::{LazyLock, Mutex};
 
 use log::debug;
-use tokio_xmpp::Component;
 use xmpp_parsers::{
     message::{Message, MessageType, Subject},
     muc::{
@@ -28,18 +28,8 @@ use xmpp_parsers::{
         MucUser,
     },
     presence::{Presence, Type as PresenceType},
-    BareJid, Element, FullJid, Jid,
+    BareJid, FullJid, Jid,
 };
-
-pub(crate) async fn send_stanza<E: Into<Element>>(
-    component: &mut Component,
-    elem: E,
-) -> Result<(), Error> {
-    let elem: Element = elem.into();
-    debug!("SEND: {}", String::from(&elem));
-    component.send_stanza(elem).await?;
-    Ok(())
-}
 
 pub(crate) type Nick = String;
 
@@ -57,9 +47,9 @@ impl Room {
         }
     }
 
-    pub(crate) async fn add_session(
+    pub(crate) async fn add_session<C: ComponentTrait>(
         &mut self,
-        component: &mut Component,
+        component: &mut C,
         realjid: FullJid,
         nick: Nick,
     ) -> Result<(), Error> {
@@ -84,7 +74,7 @@ impl Room {
             for (_, occupant) in self.occupants.iter() {
                 for session in occupant.iter() {
                     let presence = presence.clone().with_from(session.clone());
-                    send_stanza(component, presence).await?;
+                    component.send_stanza(presence).await?;
                 }
             }
 
@@ -102,7 +92,7 @@ impl Room {
                 .with_from(participant)
                 .with_to(realjid.clone())
                 .with_payloads(vec![MucUser { status, items }.into()]);
-            send_stanza(component, self_presence).await?;
+            component.send_stanza(self_presence).await?;
 
             // Send subject
             debug!("Sending subject!");
@@ -112,7 +102,7 @@ impl Room {
                 .subjects
                 .insert(String::from("en"), Subject(String::from("Hanabi")));
             subject.type_ = MessageType::Groupchat;
-            send_stanza(component, subject).await?;
+            component.send_stanza(subject).await?;
         }
 
         Ok(())

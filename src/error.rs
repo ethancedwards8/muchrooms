@@ -20,7 +20,7 @@ use tokio_xmpp::Error as TokioXMPPError;
 use xmpp_parsers::Jid;
 
 #[derive(Debug)]
-pub(crate) enum Error {
+pub enum Error {
     MismatchJids(Jid),
     NickAlreadyAssigned(String),
     XMPPError(TokioXMPPError),

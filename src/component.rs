@@ -1,0 +1,148 @@
+//
+// component.rs
+// Copyright (C) 2022 Maxime “pep” Buquet <pep@bouah.net>
+// Distributed under terms of the GPLv3+ license.
+//
+
+use crate::error::Error;
+
+use std::marker::Send;
+use std::ops::{Deref, DerefMut};
+use std::pin::Pin;
+use std::task::Context;
+
+use async_trait::async_trait;
+use futures::{task::Poll, Stream};
+use log::debug;
+use tokio_xmpp::Component as TokioXMPPComponent;
+use xmpp_parsers::Element;
+
+// Testable interface
+#[async_trait]
+pub trait ComponentTrait: Stream<Item = Element> + Unpin {
+    async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error>;
+}
+
+pub struct Component(TokioXMPPComponent);
+
+impl Stream for Component {
+    type Item = Element;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context) -> Poll<Option<Self::Item>> {
+        Pin::new(&mut self.0).poll_next(cx)
+    }
+}
+
+#[async_trait]
+impl ComponentTrait for Component {
+    async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
+        let el: Element = el.into();
+        debug!("SEND: {}", String::from(&el));
+        self.0.send_stanza(el).await?;
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl ComponentTrait for &mut Component {
+    async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
+        let el: Element = el.into();
+        debug!("SEND: {}", String::from(&el));
+        self.0.send_stanza(el).await?;
+        Ok(())
+    }
+}
+
+impl Deref for Component {
+    type Target = TokioXMPPComponent;
+
+    fn deref(&self) -> &TokioXMPPComponent {
+        &self.0
+    }
+}
+
+impl DerefMut for Component {
+    fn deref_mut(&mut self) -> &mut TokioXMPPComponent {
+        &mut self.0
+    }
+}
+
+impl Component {
+    pub async fn new(
+        jid: &str,
+        password: &str,
+        server: &str,
+        port: u16,
+    ) -> Result<Self, Error> {
+        Ok(Component(
+            TokioXMPPComponent::new(jid, password, server, port).await?,
+        ))
+    }
+}
+
+#[derive(Debug)]
+pub struct TestComponent {
+    in_buffer: Vec<Element>,
+    out_buffer: Vec<Element>,
+    expect_buffer: Vec<Element>,
+}
+
+impl TestComponent {
+    pub fn new(in_buffer: Vec<Element>) -> Self {
+        TestComponent {
+            in_buffer,
+            out_buffer: Vec::new(),
+            expect_buffer: Vec::new(),
+        }
+    }
+
+    /// Adds elements to be expected, in the order they're being added
+    pub fn expect<E: Into<Element>>(&mut self, el: E) {
+        self.expect_buffer.push(el.into())
+    }
+
+    /// Asserts expected output and actual output are the same
+    pub fn assert(&mut self) {
+        loop {
+            let out = self.out_buffer.pop();
+            let expected = self.expect_buffer.pop();
+
+            match (out, expected) {
+                (None, None) => break,
+                (Some(out), Some(expected)) => assert_eq!(String::from(&expected), String::from(&out)),
+                (Some(out), None) => assert_eq!(format!(""), String::from(&out)),
+                (None, Some(expected)) => assert_eq!(String::from(&expected), format!("")),
+            }
+        }
+    }
+
+    fn _send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
+        Ok(self.out_buffer.push(el.into()))
+    }
+}
+
+impl Stream for TestComponent {
+    type Item = Element;
+
+    fn poll_next(mut self: Pin<&mut Self>, _cx: &mut Context) -> Poll<Option<Self::Item>> {
+        while self.in_buffer.len() > 0 {
+            return Poll::Ready(self.in_buffer.pop());
+        }
+
+        Poll::Ready(None)
+    }
+}
+
+#[async_trait]
+impl ComponentTrait for TestComponent {
+    async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
+        self._send_stanza(el)
+    }
+}
+
+#[async_trait]
+impl ComponentTrait for &mut TestComponent {
+    async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
+        self._send_stanza(el)
+    }
+}
