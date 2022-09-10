@@ -7,6 +7,7 @@ description = "MUC implementation allowing participants to play the Hanabi game.
 
 [dependencies]
 async-trait = "^0.1"
+chrono = "0.4.22"
 env_logger = "^0.9"
 futures = "^0.3"
 lazy_static = "^1.4"

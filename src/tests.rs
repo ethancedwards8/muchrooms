@@ -22,6 +22,7 @@ use std::str::FromStr;
 
 use lazy_static::lazy_static;
 use xmpp_parsers::{
+    delay::Delay,
     iq::{Iq, IqType},
     message::{Message, MessageType, Subject as MessageSubject},
     muc::{
@@ -105,18 +106,35 @@ async fn test_0045_join_presence_empty_room() {
             .into()]),
     );
 
-    let mut subjects = BTreeMap::new();
-    subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
-    component.expect(Message {
-        // Set by the first participant
-        from: Some(Jid::Full(to)),
-        to: Some(Jid::Full(from)),
-        id: None,
-        type_: MessageType::Groupchat,
-        bodies: BTreeMap::new(),
-        subjects,
-        thread: None,
-        payloads: Vec::new(),
+    component.expect_with(move |el| {
+        let roomjid = COMPONENT_JID.clone().with_node("room");
+
+        let mut subjects = BTreeMap::new();
+        subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
+        let expected: Element = Message {
+            // Set by the first participant
+            from: Some(Jid::Full(to)),
+            to: Some(Jid::Full(from)),
+            id: None,
+            type_: MessageType::Groupchat,
+            bodies: BTreeMap::new(),
+            subjects,
+            thread: None,
+            payloads: Vec::new(),
+        }
+        .into();
+
+        let mut out = Message::try_from(el).unwrap();
+        assert_eq!(out.payloads.len(), 1);
+        let delay = Delay::try_from(out.payloads[0].clone()).unwrap();
+        // Ensure delay is issued from the room JID. Ignore stamp as it'll always vary.
+        assert_eq!(delay.from, Some(Jid::Bare(roomjid)));
+
+        out.payloads = vec![];
+        assert_eq!(
+            String::from(&expected),
+            String::from(&Into::<Element>::into(out))
+        );
     });
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();

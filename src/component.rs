@@ -75,11 +75,15 @@ impl Component {
     }
 }
 
-#[derive(Debug)]
+enum Expect {
+    Element(Element),
+    Callback(Box<dyn FnOnce(Element) + Send + 'static>),
+}
+
 pub struct TestComponent {
     in_buffer: Vec<Element>,
     out_buffer: Vec<Element>,
-    expect_buffer: Vec<Element>,
+    expect_buffer: Vec<Expect>,
 }
 
 impl TestComponent {
@@ -93,7 +97,12 @@ impl TestComponent {
 
     /// Adds elements to be expected, in the order they're being added
     pub fn expect<E: Into<Element>>(&mut self, el: E) {
-        self.expect_buffer.push(el.into())
+        self.expect_buffer.push(Expect::Element(el.into()))
+    }
+
+    pub fn expect_with<F: FnOnce(Element) + Send + 'static>(&mut self, callback: F) {
+        self.expect_buffer
+            .push(Expect::Callback(Box::new(callback)))
     }
 
     /// Asserts expected output and actual output are the same
@@ -104,11 +113,15 @@ impl TestComponent {
 
             match (out, expected) {
                 (None, None) => break,
-                (Some(out), Some(expected)) => {
-                    assert_eq!(String::from(&expected), String::from(&out))
-                }
-                (Some(out), None) => assert_eq!(format!(""), String::from(&out)),
-                (None, Some(expected)) => assert_eq!(String::from(&expected), format!("")),
+                (Some(out), Some(expected)) => match expected {
+                    Expect::Element(el) => assert_eq!(String::from(&el), String::from(&out)),
+                    Expect::Callback(cb) => cb(out),
+                },
+                (Some(out), None) => panic!("Missing matching expected element: {:?}", out),
+                (None, Some(expected)) => match expected {
+                    Expect::Element(el) => panic!("Missing matching sent element: {:?}", el),
+                    Expect::Callback(_) => panic!("Missing matching sent element"),
+                },
             }
         }
     }

@@ -19,8 +19,11 @@ use crate::error::Error;
 use std::collections::HashMap;
 use std::iter::IntoIterator;
 
+use chrono;
 use log::debug;
 use xmpp_parsers::{
+    date::DateTime,
+    delay::Delay,
     message::{Message, MessageType, Subject},
     muc::{
         user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
@@ -101,6 +104,12 @@ impl Room {
                 .subjects
                 .insert(String::from("en"), Subject(String::from("")));
             subject.type_ = MessageType::Groupchat;
+            subject.payloads = vec![Delay {
+                from: Some(Jid::Bare(self.jid.clone())),
+                stamp: DateTime::from_utc(chrono::Utc::now()),
+                data: None,
+            }
+            .into()];
             component.send_stanza(subject).await?;
         }
 
