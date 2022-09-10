@@ -147,7 +147,7 @@ async fn handle_message<C: ComponentTrait>(
     Ok(())
 }
 
-pub(crate) async fn handle_stanza<C: ComponentTrait>(
+pub async fn handle_stanza<C: ComponentTrait>(
     component: &mut C,
     rooms: &mut HashMap<BareJid, Room>,
 ) -> Result<(), Error> {

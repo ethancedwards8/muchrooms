@@ -33,23 +33,23 @@ use xmpp_parsers::{
     BareJid, FullJid, Jid,
 };
 
-pub(crate) type Nick = String;
+pub type Nick = String;
 
 #[derive(Debug)]
-pub(crate) struct Room {
+pub struct Room {
     jid: BareJid,
     occupants: HashMap<BareJid, Occupant>,
 }
 
 impl Room {
-    pub(crate) fn new(jid: BareJid) -> Self {
+    pub fn new(jid: BareJid) -> Self {
         Room {
             jid,
             occupants: HashMap::new(),
         }
     }
 
-    pub(crate) async fn add_session<C: ComponentTrait>(
+    pub async fn add_session<C: ComponentTrait>(
         &mut self,
         component: &mut C,
         realjid: FullJid,
@@ -118,7 +118,7 @@ impl Room {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Occupant {
+pub struct Occupant {
     jid: BareJid,
     nick: Nick,
     sessions: Vec<FullJid>,
@@ -133,7 +133,7 @@ impl Occupant {
         }
     }
 
-    pub(crate) fn add_session(&mut self, fulljid: FullJid) -> Result<(), Error> {
+    pub fn add_session(&mut self, fulljid: FullJid) -> Result<(), Error> {
         if BareJid::from(fulljid.clone()) != self.jid {
             return Err(Error::MismatchJids(Jid::from(fulljid.clone())));
         }
