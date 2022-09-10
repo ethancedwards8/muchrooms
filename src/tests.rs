@@ -13,16 +13,24 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-use std::str::FromStr;
-
 use crate::component::TestComponent;
 use crate::handlers::handle_stanza;
+use crate::types::Room;
+
+use std::collections::{BTreeMap, HashMap};
+use std::str::FromStr;
 
 use lazy_static::lazy_static;
 use xmpp_parsers::{
     iq::{Iq, IqType},
-    BareJid, Element, FullJid, Jid,
+    message::{Message, MessageType, Subject as MessageSubject},
+    muc::{
+        user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
+        Muc, MucUser,
+    },
+    presence::{Presence, Type as PresenceType},
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
+    BareJid, Element, FullJid, Jid,
 };
 
 lazy_static! {
@@ -39,22 +47,77 @@ async fn test_iq_unimplemented() {
         to: Some(to.clone()),
         id: String::from("disco"),
         payload: IqType::Get(Element::builder("x", "urn:example:unimplemented").build()),
-    }.into();
+    }
+    .into();
 
-    let reply: Element = Iq::from_error("disco", StanzaError::new(
-        ErrorType::Cancel,
-        DefinedCondition::ServiceUnavailable,
-        "en",
-        "No handler defined for this kind of iq.",
-    ))
+    let reply: Element = Iq::from_error(
+        "disco",
+        StanzaError::new(
+            ErrorType::Cancel,
+            DefinedCondition::ServiceUnavailable,
+            "en",
+            "No handler defined for this kind of iq.",
+        ),
+    )
     .with_from(to)
     .with_to(from)
     .into();
 
     let mut component = TestComponent::new(vec![disco]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+
     component.expect(reply);
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
+    component.assert();
+}
 
-    handle_stanza(&mut component).await.unwrap();
+#[tokio::test]
+async fn test_0045_join_presence_empty_room() {
+    let from = FullJid::from_str("foo@bar/qxx").unwrap();
+    let to = COMPONENT_JID
+        .clone()
+        .with_node("room")
+        .with_resource("nick");
 
+    // <x xmlns='http://jabber.org/protocol/muc'/>
+    let join: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(from.clone()))
+        .with_to(Jid::Full(to.clone()))
+        .with_payloads(vec![Muc::new().into()])
+        .into();
+
+    let mut component = TestComponent::new(vec![join]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+
+    // Room is empty so there should be:
+    // - No presence sent except for self-presence
+    // - No message history
+    // - Empty subject.
+    component.expect(
+        Presence::new(PresenceType::None)
+            .with_from(Jid::Full(to.clone()))
+            .with_to(Jid::Full(from.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+            }
+            .into()]),
+    );
+
+    let mut subjects = BTreeMap::new();
+    subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
+    component.expect(Message {
+        // Set by the first participant
+        from: Some(Jid::Full(to)),
+        to: Some(Jid::Full(from)),
+        id: None,
+        type_: MessageType::Groupchat,
+        bodies: BTreeMap::new(),
+        subjects,
+        thread: None,
+        payloads: Vec::new(),
+    });
+
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
     component.assert();
 }

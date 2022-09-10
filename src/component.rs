@@ -68,12 +68,7 @@ impl DerefMut for Component {
 }
 
 impl Component {
-    pub async fn new(
-        jid: &str,
-        password: &str,
-        server: &str,
-        port: u16,
-    ) -> Result<Self, Error> {
+    pub async fn new(jid: &str, password: &str, server: &str, port: u16) -> Result<Self, Error> {
         Ok(Component(
             TokioXMPPComponent::new(jid, password, server, port).await?,
         ))
@@ -109,7 +104,9 @@ impl TestComponent {
 
             match (out, expected) {
                 (None, None) => break,
-                (Some(out), Some(expected)) => assert_eq!(String::from(&expected), String::from(&out)),
+                (Some(out), Some(expected)) => {
+                    assert_eq!(String::from(&expected), String::from(&out))
+                }
                 (Some(out), None) => assert_eq!(format!(""), String::from(&out)),
                 (None, Some(expected)) => assert_eq!(String::from(&expected), format!("")),
             }

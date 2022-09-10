@@ -15,8 +15,9 @@
 
 use crate::component::ComponentTrait;
 use crate::error::Error;
-use crate::types::{Nick, Room, ROOMS};
+use crate::types::{Nick, Room};
 
+use std::collections::HashMap;
 use std::ops::ControlFlow;
 
 use futures::stream::StreamExt;
@@ -103,6 +104,7 @@ async fn handle_iq<C: ComponentTrait>(component: &mut C, iq: Iq) -> Result<(), E
 async fn handle_presence<C: ComponentTrait>(
     component: &mut C,
     presence: Presence,
+    rooms: &mut HashMap<BareJid, Room>,
 ) -> Result<(), Error> {
     let muc = presence
         .payloads
@@ -124,14 +126,14 @@ async fn handle_presence<C: ComponentTrait>(
         let nick: Nick = participant.resource.clone();
 
         // Room already exists
-        if let Some(room) = unsafe { ROOMS.lock().unwrap().get_mut(&roomjid) } {
+        if let Some(room) = rooms.get_mut(&roomjid) {
             debug!("Presence received to existing room: {}", &roomjid);
             room.add_session(component, realjid, nick).await.unwrap();
         } else {
             debug!("Presence received to new room: {}", &roomjid);
             let mut room = Room::new(roomjid.clone());
             room.add_session(component, realjid, nick).await.unwrap();
-            let _ = unsafe { ROOMS.lock().unwrap().insert(roomjid, room) };
+            let _ = rooms.insert(roomjid, room);
         }
     }
 
@@ -145,7 +147,10 @@ async fn handle_message<C: ComponentTrait>(
     Ok(())
 }
 
-pub(crate) async fn handle_stanza<C: ComponentTrait>(component: &mut C) -> Result<(), Error> {
+pub(crate) async fn handle_stanza<C: ComponentTrait>(
+    component: &mut C,
+    rooms: &mut HashMap<BareJid, Room>,
+) -> Result<(), Error> {
     while let Some(elem) = component.next().await {
         debug!("RECV {}", String::from(&elem));
         if elem.is("iq", ns::COMPONENT_ACCEPT) {
@@ -156,7 +161,7 @@ pub(crate) async fn handle_stanza<C: ComponentTrait>(component: &mut C) -> Resul
             handle_message(component, message).await?;
         } else if elem.is("presence", ns::COMPONENT_ACCEPT) {
             let presence = Presence::try_from(elem).unwrap();
-            handle_presence(component, presence).await?;
+            handle_presence(component, presence, rooms).await?;
         }
     }
 

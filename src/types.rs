@@ -18,7 +18,6 @@ use crate::error::Error;
 
 use std::collections::HashMap;
 use std::iter::IntoIterator;
-use std::sync::{LazyLock, Mutex};
 
 use log::debug;
 use xmpp_parsers::{
@@ -89,7 +88,7 @@ impl Room {
             let status = vec![MucStatus::SelfPresence, MucStatus::AssignedNick];
             let items = vec![MucItem::new(Affiliation::Owner, Role::Moderator)];
             let self_presence = Presence::new(PresenceType::None)
-                .with_from(participant)
+                .with_from(participant.clone())
                 .with_to(realjid.clone())
                 .with_payloads(vec![MucUser { status, items }.into()]);
             component.send_stanza(self_presence).await?;
@@ -97,10 +96,10 @@ impl Room {
             // Send subject
             debug!("Sending subject!");
             let mut subject = Message::new(Some(Jid::Full(realjid)));
-            subject.from = Some(Jid::Bare(self.jid.clone()));
+            subject.from = Some(Jid::Full(participant));
             subject
                 .subjects
-                .insert(String::from("en"), Subject(String::from("Hanabi")));
+                .insert(String::from("en"), Subject(String::from("")));
             subject.type_ = MessageType::Groupchat;
             component.send_stanza(subject).await?;
         }
@@ -148,9 +147,6 @@ impl Occupant {
         self.sessions.iter()
     }
 }
-
-pub(crate) static mut ROOMS: LazyLock<Mutex<HashMap<BareJid, Room>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 #[cfg(test)]
 mod tests {

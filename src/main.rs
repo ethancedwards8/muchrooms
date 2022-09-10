@@ -13,7 +13,6 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#![feature(once_cell)]
 #![feature(let_chains)]
 
 mod component;
@@ -27,12 +26,15 @@ mod tests;
 use crate::component::Component;
 use crate::error::Error;
 use crate::handlers::handle_stanza;
+use crate::types::Room;
 
+use std::collections::HashMap;
 use std::env::args;
 use std::process::exit;
 
 use env_logger;
 use log::info;
+use xmpp_parsers::BareJid;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
@@ -52,7 +54,9 @@ async fn main() -> Result<(), Error> {
     let mut component = Component::new(jid, passwd, server, port).await.unwrap();
     info!("Online as {}!", component.jid);
 
-    handle_stanza(&mut component).await?;
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+
+    handle_stanza(&mut component, &mut rooms).await?;
 
     Ok(())
 }
