@@ -18,7 +18,7 @@
 mod component;
 mod error;
 mod handlers;
-mod types;
+mod room;
 
 #[cfg(test)]
 mod tests;
@@ -26,7 +26,7 @@ mod tests;
 use crate::component::Component;
 use crate::error::Error;
 use crate::handlers::handle_stanza;
-use crate::types::Room;
+use crate::room::Room;
 
 use std::collections::HashMap;
 use std::env::args;

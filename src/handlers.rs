@@ -15,7 +15,7 @@
 
 use crate::component::ComponentTrait;
 use crate::error::Error;
-use crate::types::{Nick, Room};
+use crate::room::{Nick, Room};
 
 use std::collections::HashMap;
 use std::ops::ControlFlow;

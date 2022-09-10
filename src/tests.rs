@@ -15,7 +15,7 @@
 
 use crate::component::TestComponent;
 use crate::handlers::handle_stanza;
-use crate::types::Room;
+use crate::room::Room;
 
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
