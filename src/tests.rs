@@ -229,26 +229,40 @@ async fn test_join_presence_existing_room() {
     // Ignore message subject for first participant
     component.expect_message(|_| ());
 
-    // Occupant presences for participant2
+    // Participant1 presence for participant2
     component.expect(
         Presence::new(PresenceType::None)
-        .with_from(Jid::Full(participant1.clone()))
-        .with_to(Jid::Full(realjid2.clone()))
-        .with_payloads(vec![MucUser {
-            status: Vec::new(),
-            items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-        }.into()])
+            .with_from(Jid::Full(participant1.clone()))
+            .with_to(Jid::Full(realjid2.clone()))
+            .with_payloads(vec![MucUser {
+                status: Vec::new(),
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+            }
+            .into()]),
+    );
+
+    // Participant2 presence for participant1
+    component.expect(
+        Presence::new(PresenceType::None)
+            .with_from(Jid::Full(participant2.clone()))
+            .with_to(Jid::Full(realjid1.clone()))
+            .with_payloads(vec![MucUser {
+                status: Vec::new(),
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+            }
+            .into()]),
     );
 
     // self-presence for participant2
     component.expect(
         Presence::new(PresenceType::None)
-        .with_from(Jid::Full(participant2))
-        .with_to(Jid::Full(realjid2.clone()))
-        .with_payloads(vec![MucUser {
-            status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-            items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-        }.into()])
+            .with_from(Jid::Full(participant2))
+            .with_to(Jid::Full(realjid2.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+            }
+            .into()]),
     );
 
     // Subject for participant2
@@ -334,13 +348,15 @@ async fn test_leave_last_participant() {
     // Ignore subject message for participant1
     component.expect_message(|_| ());
 
-    component.expect(Presence::new(PresenceType::Unavailable)
-        .with_from(Jid::Full(participant1.clone()))
-        .with_to(Jid::Full(realjid1.clone()))
-        .with_payloads(vec![MucUser {
-            status: vec![MucStatus::SelfPresence],
-            items: vec![MucItem::new(Affiliation::Owner, Role::None)],
-        }.into()])
+    component.expect(
+        Presence::new(PresenceType::Unavailable)
+            .with_from(Jid::Full(participant1.clone()))
+            .with_to(Jid::Full(realjid1.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![MucStatus::SelfPresence],
+                items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+            }
+            .into()]),
     );
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
@@ -386,25 +402,31 @@ async fn test_leave_room_not_last() {
     component.expect_presence(|_| ());
     // Ignore self-presence for participant2
     component.expect_presence(|_| ());
+    // Ignore participant2 presence for participant1
+    component.expect_presence(|_| ());
     // Ignore subject message for participant2
     component.expect_message(|_| ());
 
-    component.expect(Presence::new(PresenceType::Unavailable)
-        .with_from(Jid::Full(participant2.clone()))
-        .with_to(Jid::Full(realjid2.clone()))
-        .with_payloads(vec![MucUser {
-            status: vec![MucStatus::SelfPresence],
-            items: vec![MucItem::new(Affiliation::Owner, Role::None)],
-        }.into()])
+    component.expect(
+        Presence::new(PresenceType::Unavailable)
+            .with_from(Jid::Full(participant2.clone()))
+            .with_to(Jid::Full(realjid2.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![MucStatus::SelfPresence],
+                items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+            }
+            .into()]),
     );
 
-    component.expect(Presence::new(PresenceType::Unavailable)
-        .with_from(Jid::Full(participant2.clone()))
-        .with_to(Jid::Full(realjid1.clone()))
-        .with_payloads(vec![MucUser {
-            status: Vec::new(),
-            items: vec![MucItem::new(Affiliation::Owner, Role::None)],
-        }.into()])
+    component.expect(
+        Presence::new(PresenceType::Unavailable)
+            .with_from(Jid::Full(participant2.clone()))
+            .with_to(Jid::Full(realjid1.clone()))
+            .with_payloads(vec![MucUser {
+                status: Vec::new(),
+                items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+            }
+            .into()]),
     );
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();

@@ -78,17 +78,36 @@ impl Room {
 
             // Send occupants
             debug!("Sending occupants for {}", realjid);
-            let presence = Presence::new(PresenceType::None)
+            // Other participants to new participant
+            let presence_to_new = Presence::new(PresenceType::None)
                 // New occupant with a single session
                 .with_to(new_occupant.sessions[0].clone())
                 .with_payloads(vec![MucUser {
                     status: Vec::new(),
                     items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-                }.into()]);
+                }
+                .into()]);
+            // New participant to other participants
+            let presence_to_old = Presence::new(PresenceType::None)
+                .with_from(Jid::Full(new_occupant.participant.clone()))
+                .with_payloads(vec![MucUser {
+                    status: Vec::new(),
+                    items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+                }
+                .into()]);
             for (_, occupant) in self.occupants.iter() {
-                let presence = presence.clone()
-                    .with_from(occupant.participant.clone());
-                component.send_stanza(presence).await?;
+                component
+                    .send_stanza(
+                        presence_to_new
+                            .clone()
+                            .with_from(occupant.participant.clone()),
+                    )
+                    .await?;
+                for session in occupant.iter() {
+                    component
+                        .send_stanza(presence_to_old.clone().with_to(session.clone()))
+                        .await?;
+                }
             }
 
             // Add into occupants
