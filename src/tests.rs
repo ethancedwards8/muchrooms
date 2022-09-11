@@ -201,3 +201,90 @@ async fn test_join_presence_nick_already_assigned() {
         None => panic!(),
     }
 }
+
+#[tokio::test]
+async fn test_join_presence_existing_room() {
+    let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
+    let realjid2 = FullJid::from_str("qxx@bar/foo").unwrap();
+    let roomjid = COMPONENT_JID.clone().with_node("room");
+    let participant1 = roomjid.clone().with_resource("nick1");
+    let participant2 = roomjid.clone().with_resource("nick2");
+
+    let join1: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(realjid1.clone()))
+        .with_to(Jid::Full(participant1.clone()))
+        .with_payloads(vec![Muc::new().into()])
+        .into();
+
+    let join2: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(realjid2.clone()))
+        .with_to(Jid::Full(participant2.clone()))
+        .with_payloads(vec![Muc::new().into()])
+        .into();
+
+    let mut component = TestComponent::new(vec![join1, join2]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+
+    // Ignore self-presence for first participant
+    component.expect_with(|_| ());
+    // Ignore message subject for first participant
+    component.expect_with(|_| ());
+
+    // Occupant presences for participant2
+    component.expect(
+        Presence::new(PresenceType::None)
+        .with_from(Jid::Full(participant1.clone()))
+        .with_to(Jid::Full(realjid2.clone()))
+        .with_payloads(vec![MucUser {
+            status: Vec::new(),
+            items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+        }.into()])
+    );
+
+    // self-presence for participant2
+    component.expect(
+        Presence::new(PresenceType::None)
+        .with_from(Jid::Full(participant2))
+        .with_to(Jid::Full(realjid2.clone()))
+        .with_payloads(vec![MucUser {
+            status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
+            items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+        }.into()])
+    );
+
+    // Subject for participant2
+    component.expect_with(|el| {
+        let mut subjects = BTreeMap::new();
+        subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
+        let expected: Element = Message {
+            // Set by the first participant
+            from: Some(Jid::Full(participant1)),
+            to: Some(Jid::Full(realjid2)),
+            id: None,
+            type_: MessageType::Groupchat,
+            bodies: BTreeMap::new(),
+            subjects,
+            thread: None,
+            payloads: Vec::new(),
+        }.into();
+
+        let mut out = Message::try_from(el).unwrap();
+        // Check that <delay/> is present. Don't check content as it's checked in a test earlier
+        assert_eq!(out.payloads.len(), 1);
+        let _delay = Delay::try_from(out.payloads[0].clone()).unwrap();
+
+        out.payloads = vec![];
+        assert_eq!(
+            String::from(&expected),
+            String::from(&Into::<Element>::into(out))
+        );
+    });
+
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
+    component.assert();
+
+    match rooms.get(&roomjid) {
+        Some(room) => assert_eq!(room.occupants.len(), 2),
+        None => panic!(),
+    }
+}
