@@ -146,3 +146,58 @@ async fn test_0045_join_presence_empty_room() {
         None => panic!(),
     }
 }
+
+#[tokio::test]
+async fn test_0045_join_presence_nick_already_assigned() {
+    let nick = "nick";
+
+    let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
+    let realjid2 = FullJid::from_str("qxx@bar/foo").unwrap();
+    let participant = COMPONENT_JID
+        .clone()
+        .with_node("room")
+        .with_resource(nick.clone());
+    let roomjid = COMPONENT_JID.clone().with_node("room");
+
+    // <x xmlns='http://jabber.org/protocol/muc'/>
+    let join1: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(realjid1.clone()))
+        .with_to(Jid::Full(participant.clone()))
+        .with_payloads(vec![Muc::new().into()])
+        .into();
+
+    let join2: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(realjid2.clone()))
+        .with_to(Jid::Full(participant.clone())) // Same participant JID
+        .with_payloads(vec![Muc::new().into()])
+        .into();
+
+    let mut component = TestComponent::new(vec![join1, join2]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+
+    // Ignore self-presence for first participant
+    component.expect_with(|_| ());
+    // Ignore message subject for first participant
+    component.expect_with(|_| ());
+
+    component.expect(
+        Presence::new(PresenceType::Error)
+            .with_from(participant)
+            .with_to(realjid2)
+            .with_payloads(vec![StanzaError::new(
+                ErrorType::Cancel,
+                DefinedCondition::Conflict,
+                "en",
+                format!("Nickname conflict: {}", nick),
+            )
+            .into()]),
+    );
+
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
+    component.assert();
+
+    match rooms.get(&roomjid) {
+        Some(_) => (),
+        None => panic!(),
+    }
+}

@@ -83,7 +83,7 @@ impl Room {
             // Add into occupants
             let _ = self
                 .occupants
-                .insert(bare.clone(), Occupant::new(realjid.clone()));
+                .insert(bare.clone(), Occupant::new(realjid.clone(), nick.clone()));
 
             // Self-presence
             debug!("Sending self-presence for {}", realjid);
@@ -125,10 +125,10 @@ pub struct Occupant {
 }
 
 impl Occupant {
-    fn new(fulljid: FullJid) -> Occupant {
+    fn new(fulljid: FullJid, nick: Nick) -> Occupant {
         Occupant {
             jid: BareJid::from(fulljid.clone()),
-            nick: fulljid.resource.clone(),
+            nick,
             sessions: vec![fulljid],
         }
     }
@@ -166,7 +166,7 @@ mod tests {
     #[test]
     fn occupant_ignore_dup_session() {
         let fulljid = FullJid::from_str("foo@bar/meh").unwrap();
-        let mut occupant = Occupant::new(fulljid.clone());
+        let mut occupant = Occupant::new(fulljid.clone(), String::from("nick"));
         occupant.add_session(fulljid.clone()).unwrap();
         assert_eq!(occupant.iter().count(), 1);
     }

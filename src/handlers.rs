@@ -28,7 +28,7 @@ use xmpp_parsers::{
     message::Message,
     muc::Muc,
     ns,
-    presence::Presence,
+    presence::{Presence, Type as PresenceType},
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
     BareJid, Element, Jid,
 };
@@ -128,7 +128,24 @@ async fn handle_presence<C: ComponentTrait>(
         // Room already exists
         if let Some(room) = rooms.get_mut(&roomjid) {
             debug!("Presence received to existing room: {}", &roomjid);
-            room.add_session(component, realjid, nick).await.unwrap();
+            match room.add_session(component, realjid.clone(), nick).await {
+                Ok(_) => (),
+                Err(Error::NickAlreadyAssigned(nick)) => {
+                    let error = Presence::new(PresenceType::Error)
+                        .with_from(participant)
+                        .with_to(realjid)
+                        .with_payloads(vec![
+                            StanzaError::new(
+                                ErrorType::Cancel,
+                                DefinedCondition::Conflict,
+                                "en",
+                                format!("Nickname conflict: {}", nick),
+                            ).into()
+                        ]);
+                    component.send_stanza(error).await?;
+                },
+                err => err.unwrap(),
+            }
         } else {
             debug!("Presence received to new room: {}", &roomjid);
             let mut room = Room::new(roomjid.clone());
