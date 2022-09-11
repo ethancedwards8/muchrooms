@@ -106,7 +106,7 @@ async fn test_join_presence_empty_room() {
             .into()]),
     );
 
-    component.expect_with(move |el| {
+    component.expect_message(move |mut out| {
         let roomjid = COMPONENT_JID.clone().with_node("room");
 
         let mut subjects = BTreeMap::new();
@@ -124,7 +124,6 @@ async fn test_join_presence_empty_room() {
         }
         .into();
 
-        let mut out = Message::try_from(el).unwrap();
         assert_eq!(out.payloads.len(), 1);
         let delay = Delay::try_from(out.payloads[0].clone()).unwrap();
         // Ensure delay is issued from the room JID. Ignore stamp as it'll always vary.
@@ -176,9 +175,9 @@ async fn test_join_presence_nick_already_assigned() {
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
     // Ignore self-presence for first participant
-    component.expect_with(|_| ());
+    component.expect_presence(|_| ());
     // Ignore message subject for first participant
-    component.expect_with(|_| ());
+    component.expect_message(|_| ());
 
     component.expect(
         Presence::new(PresenceType::Error)
@@ -226,9 +225,9 @@ async fn test_join_presence_existing_room() {
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
     // Ignore self-presence for first participant
-    component.expect_with(|_| ());
+    component.expect_presence(|_| ());
     // Ignore message subject for first participant
-    component.expect_with(|_| ());
+    component.expect_message(|_| ());
 
     // Occupant presences for participant2
     component.expect(
@@ -253,7 +252,7 @@ async fn test_join_presence_existing_room() {
     );
 
     // Subject for participant2
-    component.expect_with(|el| {
+    component.expect_message(|el| {
         let mut subjects = BTreeMap::new();
         subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
         let expected: Element = Message {
@@ -266,7 +265,8 @@ async fn test_join_presence_existing_room() {
             subjects,
             thread: None,
             payloads: Vec::new(),
-        }.into();
+        }
+        .into();
 
         let mut out = Message::try_from(el).unwrap();
         // Check that <delay/> is present. Don't check content as it's checked in a test earlier
@@ -330,9 +330,9 @@ async fn test_leave_last_participant() {
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
     // Ignore self-presence for participant1
-    component.expect_with(|_| ());
+    component.expect_presence(|_| ());
     // Ignore subject message for participant1
-    component.expect_with(|_| ());
+    component.expect_message(|_| ());
 
     component.expect(Presence::new(PresenceType::Unavailable)
         .with_from(Jid::Full(participant1.clone()))
@@ -374,21 +374,20 @@ async fn test_leave_room_not_last() {
         .with_to(Jid::Full(participant2.clone()))
         .into();
 
-
     // Room still has occupants after leave
     let mut component = TestComponent::new(vec![join1, join2, leave2]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
     // Ignore self-presence for participant1
-    component.expect_with(|_| ());
+    component.expect_presence(|_| ());
     // Ignore subject message for participant1
-    component.expect_with(|_| ());
-    // Ignore participant1 occupant presence for participant2
-    component.expect_with(|_| ());
+    component.expect_message(|_| ());
+    // Ignore participant1 presence for participant2
+    component.expect_presence(|_| ());
     // Ignore self-presence for participant2
-    component.expect_with(|_| ());
+    component.expect_presence(|_| ());
     // Ignore subject message for participant2
-    component.expect_with(|_| ());
+    component.expect_message(|_| ());
 
     component.expect(Presence::new(PresenceType::Unavailable)
         .with_from(Jid::Full(participant2.clone()))

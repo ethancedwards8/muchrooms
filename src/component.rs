@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use futures::{task::Poll, Stream};
 use log::debug;
 use tokio_xmpp::Component as TokioXMPPComponent;
-use xmpp_parsers::Element;
+use xmpp_parsers::{iq::Iq, message::Message, presence::Presence, Element};
 
 // Testable interface
 #[async_trait]
@@ -79,7 +79,9 @@ impl Component {
 
 enum Expect {
     Element(Element),
-    Callback(Box<dyn FnOnce(Element) + Send + 'static>),
+    Iq(Box<dyn FnOnce(Iq) + Send + 'static>),
+    Presence(Box<dyn FnOnce(Presence) + Send + 'static>),
+    Message(Box<dyn FnOnce(Message) + Send + 'static>),
 }
 
 impl fmt::Debug for Expect {
@@ -87,7 +89,9 @@ impl fmt::Debug for Expect {
         write!(f, "Expect::")?;
         match self {
             Expect::Element(el) => write!(f, "Element({:?})", String::from(el)),
-            Expect::Callback(_) => write!(f, "Callback(<cb>)"),
+            Expect::Iq(_) => write!(f, "Iq(<cb>)"),
+            Expect::Message(_) => write!(f, "Message(<cb>)"),
+            Expect::Presence(_) => write!(f, "Presence(<cb>)"),
         }
     }
 }
@@ -113,9 +117,18 @@ impl TestComponent {
         self.expect_buffer.push_back(Expect::Element(el.into()))
     }
 
-    pub fn expect_with<F: FnOnce(Element) + Send + 'static>(&mut self, callback: F) {
+    pub fn expect_iq<F: FnOnce(Iq) + Send + 'static>(&mut self, callback: F) {
+        self.expect_buffer.push_back(Expect::Iq(Box::new(callback)))
+    }
+
+    pub fn expect_message<F: FnOnce(Message) + Send + 'static>(&mut self, callback: F) {
         self.expect_buffer
-            .push_back(Expect::Callback(Box::new(callback)))
+            .push_back(Expect::Message(Box::new(callback)))
+    }
+
+    pub fn expect_presence<F: FnOnce(Presence) + Send + 'static>(&mut self, callback: F) {
+        self.expect_buffer
+            .push_back(Expect::Presence(Box::new(callback)))
     }
 
     /// Asserts expected output and actual output are the same
@@ -128,12 +141,16 @@ impl TestComponent {
                 (None, None) => break,
                 (Some(out), Some(expected)) => match expected {
                     Expect::Element(el) => assert_eq!(String::from(&el), String::from(&out)),
-                    Expect::Callback(cb) => cb(out),
+                    Expect::Iq(cb) => cb(Iq::try_from(out).unwrap()),
+                    Expect::Message(cb) => cb(Message::try_from(out).unwrap()),
+                    Expect::Presence(cb) => cb(Presence::try_from(out).unwrap()),
                 },
                 (Some(out), None) => panic!("Missing matching expected element: {:?}", out),
                 (None, Some(expected)) => match expected {
                     Expect::Element(el) => panic!("Missing matching sent element: {:?}", el),
-                    Expect::Callback(_) => panic!("Missing matching sent element"),
+                    Expect::Iq(_) => panic!("Missing matching sent iq"),
+                    Expect::Message(_) => panic!("Missing matching sent message"),
+                    Expect::Presence(_) => panic!("Missing matching sent presence"),
                 },
             }
         }
