@@ -142,7 +142,7 @@ async fn test_0045_join_presence_empty_room() {
 
     assert_eq!(rooms.len(), 1);
     match rooms.get(&roomjid) {
-        Some(_) => (),
+        Some(room) => assert_eq!(room.occupants.len(), 1),
         None => panic!(),
     }
 }
@@ -197,7 +197,7 @@ async fn test_0045_join_presence_nick_already_assigned() {
     component.assert();
 
     match rooms.get(&roomjid) {
-        Some(_) => (),
+        Some(room) => assert_eq!(room.occupants.len(), 1),
         None => panic!(),
     }
 }

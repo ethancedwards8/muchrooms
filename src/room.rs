@@ -37,8 +37,8 @@ pub type Nick = String;
 
 #[derive(Debug)]
 pub struct Room {
-    jid: BareJid,
-    occupants: HashMap<BareJid, Occupant>,
+    pub jid: BareJid,
+    pub occupants: HashMap<BareJid, Occupant>,
 }
 
 impl Room {
