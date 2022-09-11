@@ -107,13 +107,14 @@ async fn handle_presence<C: ComponentTrait>(
     rooms: &mut HashMap<BareJid, Room>,
 ) -> Result<(), Error> {
     if presence.type_ == PresenceType::None {
-        let muc = presence
-            .payloads
-            .into_iter()
-            .try_for_each(|payload| match Muc::try_from(payload) {
-                Ok(muc) => ControlFlow::Break(muc),
-                _ => ControlFlow::Continue(()),
-            });
+        let muc =
+            presence
+                .payloads
+                .into_iter()
+                .try_for_each(|payload| match Muc::try_from(payload) {
+                    Ok(muc) => ControlFlow::Break(muc),
+                    _ => ControlFlow::Continue(()),
+                });
 
         // TODO: Handle presence probes, remove the return here.
         // TODO: check for features in the Muc element.
