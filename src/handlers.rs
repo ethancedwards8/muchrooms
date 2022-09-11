@@ -106,51 +106,87 @@ async fn handle_presence<C: ComponentTrait>(
     presence: Presence,
     rooms: &mut HashMap<BareJid, Room>,
 ) -> Result<(), Error> {
-    let muc = presence
-        .payloads
-        .into_iter()
-        .try_for_each(|payload| match Muc::try_from(payload) {
-            Ok(muc) => ControlFlow::Break(muc),
-            _ => ControlFlow::Continue(()),
-        });
+    if presence.type_ == PresenceType::None {
+        let muc = presence
+            .payloads
+            .into_iter()
+            .try_for_each(|payload| match Muc::try_from(payload) {
+                Ok(muc) => ControlFlow::Break(muc),
+                _ => ControlFlow::Continue(()),
+            });
 
-    if let ControlFlow::Continue(_) = muc {
-        return Ok(());
-    }
+        // TODO: Handle presence probes, remove the return here.
+        // TODO: check for features in the Muc element.
+        if let ControlFlow::Continue(_) = muc {
+            return Ok(());
+        }
 
-    // Presences to MUC come from resources not accounts
-    if let Jid::Full(realjid) = presence.from.unwrap() &&
-       let Jid::Full(participant) = presence.to.unwrap() {
+        // Presences to MUC come from resources not accounts
+        if let Jid::Full(realjid) = presence.from.clone().unwrap() &&
+           let Jid::Full(participant) = presence.to.clone().unwrap() {
 
-        let roomjid = BareJid::from(participant.clone());
-        let nick: Nick = participant.resource.clone();
+            let roomjid = BareJid::from(participant.clone());
+            let nick: Nick = participant.resource.clone();
 
-        // Room already exists
-        if let Some(room) = rooms.get_mut(&roomjid) {
-            debug!("Presence received to existing room: {}", &roomjid);
-            match room.add_session(component, realjid.clone(), nick).await {
-                Ok(_) => (),
-                Err(Error::NickAlreadyAssigned(nick)) => {
-                    let error = Presence::new(PresenceType::Error)
-                        .with_from(participant)
-                        .with_to(realjid)
-                        .with_payloads(vec![
-                            StanzaError::new(
-                                ErrorType::Cancel,
-                                DefinedCondition::Conflict,
-                                "en",
-                                format!("Nickname conflict: {}", nick),
-                            ).into()
-                        ]);
-                    component.send_stanza(error).await?;
-                },
-                err => err.unwrap(),
+            // Room already exists
+            if let Some(room) = rooms.get_mut(&roomjid) {
+                debug!("Presence received to existing room: {}", &roomjid);
+                match room.add_session(component, realjid.clone(), nick).await {
+                    Ok(_) => (),
+                    Err(Error::NickAlreadyAssigned(nick)) => {
+                        let error = Presence::new(PresenceType::Error)
+                            .with_from(participant)
+                            .with_to(realjid)
+                            .with_payloads(vec![
+                                StanzaError::new(
+                                    ErrorType::Cancel,
+                                    DefinedCondition::Conflict,
+                                    "en",
+                                    format!("Nickname conflict: {}", nick),
+                                ).into()
+                            ]);
+                        component.send_stanza(error).await?;
+                    },
+                    err => err.unwrap(),
+                }
+            } else {
+                debug!("Presence received to new room: {}", &roomjid);
+                let mut room = Room::new(roomjid.clone());
+                room.add_session(component, realjid, nick).await.unwrap();
+                let _ = rooms.insert(roomjid, room);
             }
-        } else {
-            debug!("Presence received to new room: {}", &roomjid);
-            let mut room = Room::new(roomjid.clone());
-            room.add_session(component, realjid, nick).await.unwrap();
-            let _ = rooms.insert(roomjid, room);
+        }
+    } else if presence.type_ == PresenceType::Unavailable {
+        if let Jid::Full(realjid) = presence.from.unwrap() &&
+           let Jid::Full(participant) = presence.to.unwrap() {
+
+            let roomjid = BareJid::from(participant.clone());
+
+            let error = Presence::new(PresenceType::Error)
+                .with_from(participant.clone())
+                .with_to(realjid.clone())
+                .with_payloads(vec![
+                    StanzaError::new(
+                        ErrorType::Cancel,
+                        DefinedCondition::ServiceUnavailable,
+                        "en",
+                        "Occupant does not exist",
+                    ).into()
+                ]);
+            if let Some(mut room) = rooms.remove(&roomjid) {
+                match room.remove_session(component, realjid).await {
+                    Ok(()) => (),
+                    Err(Error::NonexistantSession(_)) => {
+                        component.send_stanza(error).await.unwrap();
+                    },
+                    Err(err) => Err(err).unwrap(),
+                }
+
+                // Add the room back
+                if room.occupants.len() > 0 {
+                    rooms.insert(roomjid, room);
+                }
+            }
         }
     }
 

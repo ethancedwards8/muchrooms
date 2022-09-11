@@ -17,12 +17,13 @@ use std::error::Error as StdError;
 use std::fmt;
 
 use tokio_xmpp::Error as TokioXMPPError;
-use xmpp_parsers::Jid;
+use xmpp_parsers::{FullJid, Jid};
 
 #[derive(Debug)]
 pub enum Error {
     MismatchJids(Jid),
     NickAlreadyAssigned(String),
+    NonexistantSession(FullJid),
     XMPPError(TokioXMPPError),
 }
 
@@ -33,6 +34,7 @@ impl fmt::Display for Error {
         match self {
             Error::MismatchJids(err) => write!(f, "Mismatch Jids: {}", err),
             Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {}", err),
+            Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {}", err),
             Error::XMPPError(err) => write!(f, "XMPP error: {}", err),
         }
     }

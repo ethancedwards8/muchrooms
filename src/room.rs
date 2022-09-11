@@ -134,6 +134,51 @@ impl Room {
 
         Ok(())
     }
+
+    pub async fn remove_session<C: ComponentTrait>(
+        &mut self,
+        component: &mut C,
+        realjid: FullJid,
+    ) -> Result<(), Error> {
+        let bare = BareJid::from(realjid.clone());
+
+        // If occupant doesn't exist, ignore.
+        if let Some(mut occupant) = self.occupants.remove(&bare) {
+            let self_presence = Presence::new(PresenceType::Unavailable)
+                .with_from(occupant.participant.clone())
+                .with_to(realjid.clone())
+                .with_payloads(vec![MucUser {
+                    status: vec![MucStatus::SelfPresence],
+                    items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+                }
+                .into()]);
+
+            component.send_stanza(self_presence).await?;
+            occupant.remove_session(realjid)?;
+
+            let presence = Presence::new(PresenceType::Unavailable)
+                .with_from(occupant.participant.clone())
+                .with_payloads(vec![MucUser {
+                    status: Vec::new(),
+                    items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+                }
+                .into()]);
+
+            // Add remaining occupant sessions in the occupant pool
+            if occupant.sessions.len() > 0 {
+                self.occupants.insert(bare, occupant);
+            }
+
+            for (_, occupant) in self.occupants.iter() {
+                for session in occupant.iter() {
+                    let presence = presence.clone().with_to(Jid::Full(session.clone()));
+                    component.send_stanza(presence).await?;
+                }
+            }
+        }
+
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -161,6 +206,22 @@ impl Occupant {
         }
 
         Ok(())
+    }
+
+    pub fn remove_session(&mut self, real: FullJid) -> Result<(), Error> {
+        if BareJid::from(real.clone()) != self.real {
+            return Err(Error::MismatchJids(Jid::from(real.clone())));
+        }
+
+        let len = self.sessions.len();
+        self.sessions.retain(|session| session != &real);
+
+        // An item has been removed
+        if len != self.sessions.len() {
+            Ok(())
+        } else {
+            Err(Error::NonexistantSession(real))
+        }
     }
 }
 
