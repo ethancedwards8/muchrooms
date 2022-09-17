@@ -221,15 +221,28 @@ impl Occupant {
 
     pub fn add_session(&mut self, real: FullJid) -> Result<(), Error> {
         if BareJid::from(real.clone()) != self.real {
-            return Err(Error::MismatchJids(Jid::from(self.real.clone()), Jid::from(real.clone())));
+            return Err(Error::MismatchJids(
+                Jid::from(self.real.clone()),
+                Jid::from(real.clone()),
+            ));
         }
 
+        for session in &self.sessions {
+            if &real == session {
+                return Err(Error::SessionAlreadyExists(real));
+            }
+        }
+
+        self.sessions.push(real);
         Ok(())
     }
 
     pub fn remove_session(&mut self, real: FullJid) -> Result<(), Error> {
         if BareJid::from(real.clone()) != self.real {
-            return Err(Error::MismatchJids(Jid::from(self.real.clone()), Jid::from(real.clone())));
+            return Err(Error::MismatchJids(
+                Jid::from(self.real.clone()),
+                Jid::from(real.clone()),
+            ));
         }
 
         let len = self.sessions.len();
