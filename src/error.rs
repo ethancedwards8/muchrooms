@@ -21,7 +21,7 @@ use xmpp_parsers::{FullJid, Jid};
 
 #[derive(Debug)]
 pub enum Error {
-    MismatchJids(Jid),
+    MismatchJids(Jid, Jid),
     NickAlreadyAssigned(String),
     NonexistantSession(FullJid),
     XMPPError(TokioXMPPError),
@@ -32,7 +32,7 @@ impl StdError for Error {}
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::MismatchJids(err) => write!(f, "Mismatch Jids: {}", err),
+            Error::MismatchJids(jid1, jid2) => write!(f, "Mismatch Jids: {}, {}", jid1, jid2),
             Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {}", err),
             Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {}", err),
             Error::XMPPError(err) => write!(f, "XMPP error: {}", err),
