@@ -165,9 +165,11 @@ pub struct TestComponent {
 impl TestComponent {
     pub fn new(in_buffer: Vec<Element>) -> Self {
         TestComponent {
-            in_buffer: VecDeque::from(in_buffer.into_iter()
-                .map(|el| TestElement(el))
-                .collect::<Vec<_>>()
+            in_buffer: VecDeque::from(
+                in_buffer
+                    .into_iter()
+                    .map(|el| TestElement(el))
+                    .collect::<Vec<_>>(),
             ),
             out_buffer: VecDeque::new(),
             expect_buffer: VecDeque::new(),

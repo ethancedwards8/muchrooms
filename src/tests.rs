@@ -410,9 +410,9 @@ async fn test_leave_room_not_last() {
     component.expect(
         Presence::new(PresenceType::Unavailable)
             .with_from(Jid::Full(participant2.clone()))
-            .with_to(Jid::Full(realjid2.clone()))
+            .with_to(Jid::Full(realjid1.clone()))
             .with_payloads(vec![MucUser {
-                status: vec![MucStatus::SelfPresence],
+                status: Vec::new(),
                 items: vec![MucItem::new(Affiliation::Owner, Role::None)],
             }
             .into()]),
@@ -421,9 +421,9 @@ async fn test_leave_room_not_last() {
     component.expect(
         Presence::new(PresenceType::Unavailable)
             .with_from(Jid::Full(participant2.clone()))
-            .with_to(Jid::Full(realjid1.clone()))
+            .with_to(Jid::Full(realjid2.clone()))
             .with_payloads(vec![MucUser {
-                status: Vec::new(),
+                status: vec![MucStatus::SelfPresence],
                 items: vec![MucItem::new(Affiliation::Owner, Role::None)],
             }
             .into()]),

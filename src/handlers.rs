@@ -175,7 +175,7 @@ async fn handle_presence<C: ComponentTrait>(
                     ).into()
                 ]);
             if let Some(mut room) = rooms.remove(&roomjid) {
-                match room.remove_session(component, realjid).await {
+                match room.remove_session(component, realjid, participant.resource.clone()).await {
                     Ok(()) => (),
                     Err(Error::NonexistantSession(_)) => {
                         component.send_stanza(error).await.unwrap();
