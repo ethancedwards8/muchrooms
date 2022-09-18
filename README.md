@@ -18,8 +18,9 @@ file.
   * [ ] Multiple sessions non-MSN
   * [ ] MSN
 - [ ] Presence
-  * [ ] Probes
-  * [ ] Resync
+  * [x] Updates
+  * [x] Resync
+  * [ ] Probes (storing updates to answer probes)
 - [ ] Iq
   * [ ] Ping answers
   * [ ] Ping probes?
