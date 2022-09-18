@@ -78,10 +78,14 @@ impl Component {
 }
 
 enum Expect {
+    /// Simple Element
     Element(TestElement),
-    Iq(Box<dyn FnOnce(Iq) + Send + 'static>),
-    Presence(Box<dyn FnOnce(Presence) + Send + 'static>),
-    Message(Box<dyn FnOnce(Message) + Send + 'static>),
+    /// Callback taking an Iq, with a description alongside
+    Iq(Box<dyn FnOnce(Iq) + Send + 'static>, String),
+    /// Callback taking a Presence, with a description alongside
+    Presence(Box<dyn FnOnce(Presence) + Send + 'static>, String),
+    /// Callback taking a Message, with a description alongside
+    Message(Box<dyn FnOnce(Message) + Send + 'static>, String),
 }
 
 impl fmt::Debug for Expect {
@@ -89,9 +93,9 @@ impl fmt::Debug for Expect {
         write!(f, "Expect::")?;
         match self {
             Expect::Element(el) => write!(f, "Element({:?})", String::from(el)),
-            Expect::Iq(_) => write!(f, "Iq(<cb>)"),
-            Expect::Message(_) => write!(f, "Message(<cb>)"),
-            Expect::Presence(_) => write!(f, "Presence(<cb>)"),
+            Expect::Iq(_, desc) => write!(f, "Iq(<cb>, {})", desc),
+            Expect::Message(_, desc) => write!(f, "Message(<cb>, {})", desc),
+            Expect::Presence(_, desc) => write!(f, "Presence(<cb>, {})", desc),
         }
     }
 }
@@ -181,18 +185,31 @@ impl TestComponent {
         self.expect_buffer.push_back(Expect::Element(el.into()))
     }
 
-    pub fn expect_iq<F: FnOnce(Iq) + Send + 'static>(&mut self, callback: F) {
-        self.expect_buffer.push_back(Expect::Iq(Box::new(callback)))
+    pub fn expect_iq<F: FnOnce(Iq) + Send + 'static, S: Into<String>>(
+        &mut self,
+        callback: F,
+        desc: S,
+    ) {
+        self.expect_buffer
+            .push_back(Expect::Iq(Box::new(callback), desc.into()))
     }
 
-    pub fn expect_message<F: FnOnce(Message) + Send + 'static>(&mut self, callback: F) {
+    pub fn expect_message<F: FnOnce(Message) + Send + 'static, S: Into<String>>(
+        &mut self,
+        callback: F,
+        desc: S,
+    ) {
         self.expect_buffer
-            .push_back(Expect::Message(Box::new(callback)))
+            .push_back(Expect::Message(Box::new(callback), desc.into()))
     }
 
-    pub fn expect_presence<F: FnOnce(Presence) + Send + 'static>(&mut self, callback: F) {
+    pub fn expect_presence<F: FnOnce(Presence) + Send + 'static, S: Into<String>>(
+        &mut self,
+        callback: F,
+        desc: S,
+    ) {
         self.expect_buffer
-            .push_back(Expect::Presence(Box::new(callback)))
+            .push_back(Expect::Presence(Box::new(callback), desc.into()))
     }
 
     /// Asserts expected output and actual output are the same
@@ -205,16 +222,16 @@ impl TestComponent {
                 (None, None) => break,
                 (Some(out), Some(expected)) => match expected {
                     Expect::Element(el) => assert_eq!(String::from(&el), String::from(&out)),
-                    Expect::Iq(cb) => cb(Iq::try_from(out.0).unwrap()),
-                    Expect::Message(cb) => cb(Message::try_from(out.0).unwrap()),
-                    Expect::Presence(cb) => cb(Presence::try_from(out.0).unwrap()),
+                    Expect::Iq(cb, _) => cb(Iq::try_from(out.0).unwrap()),
+                    Expect::Message(cb, _) => cb(Message::try_from(out.0).unwrap()),
+                    Expect::Presence(cb, _) => cb(Presence::try_from(out.0).unwrap()),
                 },
                 (Some(out), None) => panic!("Missing matching expected element: {:?}", out),
                 (None, Some(expected)) => match expected {
                     Expect::Element(el) => panic!("Missing matching sent element: {:?}", el),
-                    Expect::Iq(_) => panic!("Missing matching sent iq"),
-                    Expect::Message(_) => panic!("Missing matching sent message"),
-                    Expect::Presence(_) => panic!("Missing matching sent presence"),
+                    Expect::Iq(_, desc) => panic!("Missing iq: {}", desc),
+                    Expect::Message(_, desc) => panic!("Missing message: {}", desc),
+                    Expect::Presence(_, desc) => panic!("Missing presence: {}", desc),
                 },
             }
         }

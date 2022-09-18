@@ -134,7 +134,7 @@ async fn test_join_presence_empty_room() {
             String::from(&expected),
             String::from(&Into::<Element>::into(out))
         );
-    });
+    }, "Room subject to participant1");
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
     component.assert();
@@ -174,10 +174,8 @@ async fn test_join_presence_nick_already_assigned() {
     let mut component = TestComponent::new(vec![join1, join2]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    // Ignore self-presence for first participant
-    component.expect_presence(|_| ());
-    // Ignore message subject for first participant
-    component.expect_message(|_| ());
+    component.expect_presence(|_| (), "Self-presence for first participant");
+    component.expect_message(|_| (), "Subject for first participant");
 
     component.expect(
         Presence::new(PresenceType::Error)
@@ -224,10 +222,8 @@ async fn test_join_presence_existing_room() {
     let mut component = TestComponent::new(vec![join1, join2]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    // Ignore self-presence for first participant
-    component.expect_presence(|_| ());
-    // Ignore message subject for first participant
-    component.expect_message(|_| ());
+    component.expect_presence(|_| (), "Self-presence for participant1");
+    component.expect_message(|_| (), "Subject for participant1");
 
     // Participant1 presence for participant2
     component.expect(
@@ -265,7 +261,6 @@ async fn test_join_presence_existing_room() {
             .into()]),
     );
 
-    // Subject for participant2
     component.expect_message(|el| {
         let mut subjects = BTreeMap::new();
         subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
@@ -292,7 +287,7 @@ async fn test_join_presence_existing_room() {
             String::from(&expected),
             String::from(&Into::<Element>::into(out))
         );
-    });
+    }, "Subject for participant2");
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
     component.assert();
@@ -326,18 +321,12 @@ async fn test_presence_resync() {
     let mut component = TestComponent::new(vec![join1.clone(), join2, join1]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    // Self-presence for participant1
-    component.expect_presence(|_| ());
-    // Subject for participant1
-    component.expect_message(|_| ());
-    // Participant1 presence for participant2
-    component.expect_presence(|_| ());
-    // Participant2 presence for participant1
-    component.expect_presence(|_| ());
-    // Self-presence for participant2
-    component.expect_presence(|_| ());
-    // Subject for participant2
-    component.expect_message(|_| ());
+    component.expect_presence(|_| (), "Self-presence for participant1");
+    component.expect_message(|_| (), "Subject for participant1");
+    component.expect_presence(|_| (), "Participant1 presence for participant2");
+    component.expect_presence(|_| (), "Participant2 presence for participant1");
+    component.expect_presence(|_| (), "Self-presence for participant2");
+    component.expect_message(|_| (), "Subject for participant2");
 
     // Resync: Participant2 presence for participant1
     component.expect(
@@ -413,10 +402,8 @@ async fn test_leave_last_participant() {
     let mut component = TestComponent::new(vec![join1, leave1]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    // Ignore self-presence for participant1
-    component.expect_presence(|_| ());
-    // Ignore subject message for participant1
-    component.expect_message(|_| ());
+    component.expect_presence(|_| (), "Self-presence for participant1");
+    component.expect_message(|_| (), "Subject for participant1");
 
     component.expect(
         Presence::new(PresenceType::Unavailable)
@@ -464,18 +451,12 @@ async fn test_leave_room_not_last() {
     let mut component = TestComponent::new(vec![join1, join2, leave2]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    // Ignore self-presence for participant1
-    component.expect_presence(|_| ());
-    // Ignore subject message for participant1
-    component.expect_message(|_| ());
-    // Ignore participant1 presence for participant2
-    component.expect_presence(|_| ());
-    // Ignore self-presence for participant2
-    component.expect_presence(|_| ());
-    // Ignore participant2 presence for participant1
-    component.expect_presence(|_| ());
-    // Ignore subject message for participant2
-    component.expect_message(|_| ());
+    component.expect_presence(|_| (), "Self-presence for participant1");
+    component.expect_message(|_| (), "Subject message for participant1");
+    component.expect_presence(|_| (), "Participant1 presence for participant2");
+    component.expect_presence(|_| (), "Self-presence for participant2");
+    component.expect_presence(|_| (), "Participant2 presence for participant1");
+    component.expect_message(|_| (), "Subject message for participant2");
 
     component.expect(
         Presence::new(PresenceType::Unavailable)
