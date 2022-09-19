@@ -13,10 +13,9 @@ file.
 
 ### XMPP
 
-- [ ] Join
-  * [x] Single session
-  * [ ] Multiple sessions non-MSN
-  * [ ] MSN
+- [x] Join
+  * [x] Normal sessions
+  * [x] MSN
 - [ ] Presence
   * [x] Updates
   * [x] Resync

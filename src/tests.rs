@@ -101,7 +101,11 @@ async fn test_join_presence_empty_room() {
             .with_to(Jid::Full(from.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+                items: vec![{
+                    let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
+                    item.jid = Some(from.clone());
+                    item
+                }],
             }
             .into()]),
     );
@@ -256,7 +260,11 @@ async fn test_join_presence_existing_room() {
             .with_to(Jid::Full(realjid2.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+                items: vec![{
+                    let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
+                    item.jid = Some(realjid2.clone());
+                    item
+                }],
             }
             .into()]),
     );
@@ -347,7 +355,11 @@ async fn test_presence_resync() {
             .with_to(Jid::Full(realjid1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+                items: vec![{
+                    let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
+                    item.jid = Some(realjid1.clone());
+                    item
+                }],
             }
             .into()]),
     );
@@ -360,7 +372,6 @@ async fn test_presence_resync() {
         None => panic!(),
     }
 }
-
 
 #[tokio::test]
 async fn test_leave_non_existing_room() {
@@ -485,6 +496,107 @@ async fn test_leave_room_not_last() {
     assert_eq!(rooms.len(), 1);
     match rooms.get(&roomjid) {
         Some(room) => assert_eq!(room.occupants.len(), 1),
+        None => panic!(),
+    }
+}
+
+#[tokio::test]
+async fn test_join_msn() {
+    let barejid = BareJid::from_str("foo@bar").unwrap();
+    let realjid1 = barejid.clone().with_resource("qxx");
+    let realjid2 = barejid.clone().with_resource("hah");
+    let roomjid = COMPONENT_JID.clone().with_node("room");
+    let participant1 = roomjid.clone().with_resource("nick1");
+
+    let join1: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(realjid1.clone()))
+        .with_to(Jid::Full(participant1.clone()))
+        .with_payloads(vec![Muc::new().into()])
+        .into();
+
+    let join2: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(realjid2.clone()))
+        .with_to(Jid::Full(participant1.clone()))
+        .with_payloads(vec![Muc::new().into()])
+        .into();
+
+    let mut component = TestComponent::new(vec![join1, join2]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+
+    component.expect(
+        Presence::new(PresenceType::None)
+            .with_from(Jid::Full(participant1.clone()))
+            .with_to(Jid::Full(realjid1.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
+                items: vec![{
+                    let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
+                    item.jid = Some(realjid1.clone());
+                    item
+                }],
+            }
+            .into()]),
+    );
+
+    component.expect_message(|_| (), "Subject message for participant1");
+
+    // New session joins
+    // Participant1 presence for participant2
+    component.expect(
+        Presence::new(PresenceType::None)
+            .with_from(Jid::Full(participant1.clone()))
+            .with_to(Jid::Full(realjid1.clone()))
+            .with_payloads(vec![MucUser {
+                status: Vec::new(),
+                items: {
+                    let item = MucItem::new(Affiliation::Owner, Role::Moderator);
+                    let mut item1 = item.clone();
+                    item1.jid = Some(realjid1.clone());
+                    let mut item2 = item.clone();
+                    item2.jid = Some(realjid2.clone());
+                    vec![item1, item2]
+                },
+            }
+            .into()]),
+    );
+
+    // Self-presence for participant2
+    component.expect(
+        Presence::new(PresenceType::None)
+            .with_from(Jid::Full(participant1.clone()))
+            .with_to(Jid::Full(realjid2.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
+                items: {
+                    let item = MucItem::new(Affiliation::Owner, Role::Moderator);
+                    let mut item1 = item.clone();
+                    item1.jid = Some(realjid1.clone());
+                    let mut item2 = item.clone();
+                    item2.jid = Some(realjid2.clone());
+                    vec![item1, item2]
+                },
+            }
+            .into()]),
+    );
+
+    component.expect_message(|_| (), "Subject message for participant2");
+
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
+    component.assert();
+
+    assert_eq!(rooms.len(), 1);
+    match rooms.get(&roomjid) {
+        Some(room) => {
+            assert_eq!(room.occupants.len(), 1);
+            assert_eq!(
+                room.occupants
+                    .get(&participant1.resource)
+                    .unwrap()
+                    .sessions
+                    .len(),
+                2
+            );
+        }
         None => panic!(),
     }
 }
