@@ -1,0 +1,11 @@
+---
+
+pipeline:
+  lint:
+    image: rustlang/rust:nightly-alpine
+    commands:
+      - cargo fmt --check
+  test:
+    image: rustlang/rust:nightly-alpine
+    commands:
+      - RUST_BACKTRACE=1 cargo test
