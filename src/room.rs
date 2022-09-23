@@ -473,7 +473,6 @@ mod tests {
         )
         .await
         .unwrap();
-        component.assert();
     }
 
     #[tokio::test]
@@ -534,7 +533,6 @@ mod tests {
         )
         .await
         .unwrap();
-        component.assert();
     }
 
     #[tokio::test]
@@ -634,7 +632,6 @@ mod tests {
         )
         .await
         .unwrap();
-        component.assert();
     }
 
     #[tokio::test]
@@ -706,6 +703,5 @@ mod tests {
         )
         .await
         .unwrap();
-        component.assert();
     }
 }

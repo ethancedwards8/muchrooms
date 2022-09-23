@@ -61,5 +61,4 @@ async fn test_iq_unimplemented() {
 
     component.expect(reply);
     handle_stanza(&mut component, &mut rooms).await.unwrap();
-    component.assert();
 }

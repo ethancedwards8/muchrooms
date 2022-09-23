@@ -12,6 +12,7 @@ use std::marker::Send;
 use std::ops::{Deref, DerefMut};
 use std::pin::Pin;
 use std::task::Context;
+use std::thread;
 
 use async_trait::async_trait;
 use futures::{task::Poll, Stream};
@@ -162,7 +163,6 @@ impl From<Message> for TestElement {
 #[derive(Debug)]
 pub struct TestComponent {
     in_buffer: VecDeque<TestElement>,
-    out_buffer: VecDeque<TestElement>,
     expect_buffer: VecDeque<Expect>,
 }
 
@@ -175,7 +175,6 @@ impl TestComponent {
                     .map(|el| TestElement(el))
                     .collect::<Vec<_>>(),
             ),
-            out_buffer: VecDeque::new(),
             expect_buffer: VecDeque::new(),
         }
     }
@@ -212,33 +211,39 @@ impl TestComponent {
             .push_back(Expect::Presence(Box::new(callback), desc.into()))
     }
 
-    /// Asserts expected output and actual output are the same
-    pub fn assert(&mut self) {
-        loop {
-            let out = self.out_buffer.pop_front();
-            let expected = self.expect_buffer.pop_front();
-
-            match (out, expected) {
-                (None, None) => break,
-                (Some(out), Some(expected)) => match expected {
-                    Expect::Element(el) => assert_eq!(String::from(&el), String::from(&out)),
-                    Expect::Iq(cb, _) => cb(Iq::try_from(out.0).unwrap()),
-                    Expect::Message(cb, _) => cb(Message::try_from(out.0).unwrap()),
-                    Expect::Presence(cb, _) => cb(Presence::try_from(out.0).unwrap()),
-                },
-                (Some(out), None) => panic!("Missing matching expected element: {:?}", out),
-                (None, Some(expected)) => match expected {
-                    Expect::Element(el) => panic!("Missing matching sent element: {:?}", el),
-                    Expect::Iq(_, desc) => panic!("Missing iq: {}", desc),
-                    Expect::Message(_, desc) => panic!("Missing message: {}", desc),
-                    Expect::Presence(_, desc) => panic!("Missing presence: {}", desc),
-                },
-            }
-        }
-    }
-
     fn _send_stanza<E: Into<TestElement> + Send>(&mut self, el: E) -> Result<(), Error> {
-        Ok(self.out_buffer.push_back(el.into()))
+        let out: TestElement = el.into();
+        let expected = self.expect_buffer.pop_front();
+
+        match expected {
+            Some(expected) => match expected {
+                Expect::Element(el) => assert_eq!(String::from(&el), String::from(&out)),
+                Expect::Iq(cb, _) => match Iq::try_from(out.0.clone()) {
+                    Ok(iq) => cb(iq),
+                    _ => panic!(
+                        "Mismatch stanza type. Expected iq, got: {}",
+                        String::from(&out)
+                    ),
+                },
+                Expect::Message(cb, _) => match Message::try_from(out.0.clone()) {
+                    Ok(message) => cb(message),
+                    _ => panic!(
+                        "Mismatch stanza type. Expected message, got: {}",
+                        String::from(&out)
+                    ),
+                },
+                Expect::Presence(cb, _) => match Presence::try_from(out.0.clone()) {
+                    Ok(presence) => cb(presence),
+                    _ => panic!(
+                        "Mismatch stanza type. Expected presence, got: {}",
+                        String::from(&out)
+                    ),
+                },
+            },
+            None => panic!("Missing matching expected element: {:?}", out),
+        }
+
+        Ok(())
     }
 }
 
@@ -251,6 +256,21 @@ impl Stream for TestComponent {
         }
 
         Poll::Ready(None)
+    }
+}
+
+impl Drop for TestComponent {
+    fn drop(&mut self) {
+        // Don't assert if we're already panicking. Rustc displays a huge backtrace when "panicked
+        // while panicking" even when nobody asks for it (RUST_BACKTRACE unset). Let the error
+        // appear if there isn't any other error.
+        if !thread::panicking() {
+            assert_eq!(
+                self.expect_buffer.len(),
+                0,
+                "Remaining expected elements in the buffer"
+            );
+        }
     }
 }
 
