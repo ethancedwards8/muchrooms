@@ -17,7 +17,7 @@ use std::error::Error as StdError;
 use std::fmt;
 
 use tokio_xmpp::Error as TokioXMPPError;
-use xmpp_parsers::{FullJid, Jid};
+use xmpp_parsers::{Error as ParserError, FullJid, Jid};
 
 #[derive(Debug)]
 pub enum Error {
@@ -26,6 +26,7 @@ pub enum Error {
     NonexistantSession(FullJid),
     SessionAlreadyExists(FullJid),
     XMPPError(TokioXMPPError),
+    ParserError(ParserError),
 }
 
 impl StdError for Error {}
@@ -38,6 +39,7 @@ impl fmt::Display for Error {
             Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {}", err),
             Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {}", err),
             Error::XMPPError(err) => write!(f, "XMPP error: {}", err),
+            Error::ParserError(err) => write!(f, "Parser error: {}", err),
         }
     }
 }
@@ -45,5 +47,11 @@ impl fmt::Display for Error {
 impl From<TokioXMPPError> for Error {
     fn from(err: TokioXMPPError) -> Error {
         Error::XMPPError(err)
+    }
+}
+
+impl From<ParserError> for Error {
+    fn from(err: ParserError) -> Error {
+        Error::ParserError(err)
     }
 }

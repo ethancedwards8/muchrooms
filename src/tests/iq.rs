@@ -16,12 +16,16 @@ use crate::component::TestComponent;
 use crate::handlers::handle_stanza;
 use crate::room::Room;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
 use lazy_static::lazy_static;
 use xmpp_parsers::{
+    disco::{DiscoInfoQuery, DiscoInfoResult, Feature},
     iq::{Iq, IqType},
+    muc::Muc,
+    ping::Ping,
+    presence::{Presence, Type as PresenceType},
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
     BareJid, Element, FullJid, Jid,
 };
@@ -60,5 +64,36 @@ async fn test_iq_unimplemented() {
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
     component.expect(reply);
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
+}
+
+#[tokio::test]
+async fn test_self_ping_participant_non_existing() {
+    let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
+    let roomjid = COMPONENT_JID.clone().with_node("room");
+    let participant1 = roomjid.clone().with_resource("nick1");
+
+    let ping: Element = Iq {
+        from: Some(realjid1.clone()),
+        to: Some(Jid::Full(participant1.clone())),
+        id: String::from("ping"),
+        payload: IqType::Get(Ping {}.into()),
+    }
+    .into();
+
+    let mut component = TestComponent::new(vec![ping]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+
+    component.expect(Into::<Element>::into(Iq::from_error(
+        "ping",
+        StanzaError {
+            type_: ErrorType::Modify,
+            defined_condition: DefinedCondition::NotAcceptable,
+            by: Some(Jid::Bare(roomjid)),
+            texts: BTreeMap::new(),
+            other: None,
+        },
+    )));
+
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 }

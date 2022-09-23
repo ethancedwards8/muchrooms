@@ -310,6 +310,10 @@ impl Room {
 
         Ok(())
     }
+
+    pub fn is_joined<J: Into<Jid>>(&self, _jid: &J) -> bool {
+        true
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -366,6 +370,10 @@ impl Occupant {
         } else {
             Err(Error::NonexistantSession(real))
         }
+    }
+
+    pub fn contains<J: Into<Jid>>(&self, _jid: &J) -> bool {
+        true
     }
 }
 
