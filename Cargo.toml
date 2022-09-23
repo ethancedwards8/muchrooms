@@ -15,9 +15,3 @@ log = "^0.4"
 tokio = "^1.20"
 tokio-xmpp = { version = "^3.2", default-features = false, features = ["tls-rust"] }
 xmpp-parsers = { version = "^0.19", features = ["component"] }
-
-[patch.crates-io]
-jid = { path = "../xmpp-rs/jid" }
-minidom = { path = "../xmpp-rs/minidom" }
-tokio-xmpp = { path = "../xmpp-rs/tokio-xmpp" }
-xmpp-parsers = { path = "../xmpp-rs/parsers" }
