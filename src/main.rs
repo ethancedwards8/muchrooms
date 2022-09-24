@@ -14,6 +14,8 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #![feature(let_chains)]
+// Maybe change that someday?
+#![allow(clippy::result_large_err)]
 
 mod component;
 mod error;
