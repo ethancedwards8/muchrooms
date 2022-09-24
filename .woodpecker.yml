@@ -8,4 +8,5 @@ pipeline:
   test:
     image: rustlang/rust:nightly-alpine
     commands:
+      - apk add --no-cache musl-dev
       - RUST_BACKTRACE=1 cargo test
