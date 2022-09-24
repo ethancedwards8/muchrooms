@@ -34,7 +34,6 @@ use std::collections::HashMap;
 use std::env::args;
 use std::process::exit;
 
-use env_logger;
 use log::info;
 use xmpp_parsers::BareJid;
 
