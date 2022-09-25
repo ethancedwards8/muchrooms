@@ -20,6 +20,7 @@ file.
   * [x] Updates
   * [x] Resync
   * [ ] Probes (storing updates to answer probes)
+  * [ ] Nick changes
 - [ ] Iq
   * [ ] Ping answers
   * [ ] Ping probes?
