@@ -15,11 +15,11 @@
 use crate::component::TestComponent;
 use crate::handlers::handle_stanza;
 use crate::room::Room;
+use crate::tests::templates::{COMPONENT_JID, LOUISE_FULL1, LOUISE_ROOM1_PART};
 
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
-use lazy_static::lazy_static;
 use xmpp_parsers::{
     disco::{DiscoInfoQuery, DiscoInfoResult, Feature},
     iq::{Iq, IqType},
@@ -30,18 +30,11 @@ use xmpp_parsers::{
     BareJid, Element, FullJid, Jid,
 };
 
-lazy_static! {
-    static ref COMPONENT_JID: BareJid = BareJid::from_str("muc.component").unwrap();
-}
-
 #[tokio::test]
 async fn test_iq_unimplemented() {
-    let from = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
-    let to = Jid::Bare(COMPONENT_JID.clone());
-
     let disco: Element = Iq {
-        from: Some(from.clone()),
-        to: Some(to.clone()),
+        from: Some(Jid::Full(LOUISE_FULL1.clone())),
+        to: Some(Jid::Bare(COMPONENT_JID.clone())),
         id: String::from("disco"),
         payload: IqType::Get(Element::builder("x", "urn:example:unimplemented").build()),
     }
@@ -56,8 +49,8 @@ async fn test_iq_unimplemented() {
             "No handler defined for this kind of iq.",
         ),
     )
-    .with_from(to)
-    .with_to(from)
+    .with_from(Jid::Bare(COMPONENT_JID.clone()))
+    .with_to(Jid::Full(LOUISE_FULL1.clone()))
     .into();
 
     let mut component = TestComponent::new(vec![disco]);
@@ -69,27 +62,23 @@ async fn test_iq_unimplemented() {
 
 #[tokio::test]
 async fn test_self_ping_answer() {
-    let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-    let participant1 = Jid::Full(roomjid.clone().with_resource("nick1"));
-
     let join: Element = Presence::new(PresenceType::None)
-        .with_from(realjid1.clone())
-        .with_to(participant1.clone())
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
     let disco: Element = Iq {
-        from: Some(realjid1.clone()),
-        to: Some(participant1.clone()),
+        from: Some(Jid::Full(LOUISE_FULL1.clone())),
+        to: Some(Jid::Full(LOUISE_ROOM1_PART.clone())),
         id: String::from("disco"),
         payload: IqType::Get(DiscoInfoQuery { node: None }.into()),
     }
     .into();
 
     let ping: Element = Iq {
-        from: Some(realjid1.clone()),
-        to: Some(participant1.clone()),
+        from: Some(Jid::Full(LOUISE_FULL1.clone())),
+        to: Some(Jid::Full(LOUISE_ROOM1_PART.clone())),
         id: String::from("ping"),
         payload: IqType::Get(Ping {}.into()),
     }
@@ -119,7 +108,8 @@ async fn test_self_ping_answer() {
     );
 
     component.expect(Into::<Element>::into(
-        Iq::empty_result(realjid1.clone(), "ping").with_from(participant1.clone()),
+        Iq::empty_result(Jid::Full(LOUISE_FULL1.clone()), "ping")
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone())),
     ));
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();

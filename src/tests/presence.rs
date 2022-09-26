@@ -16,11 +16,14 @@
 use crate::component::TestComponent;
 use crate::handlers::handle_stanza;
 use crate::room::Room;
+use crate::tests::templates::{
+    LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART, ROOM1_BARE, SUGAKO_FULL1,
+    SUGAKO_ROOM1_PART,
+};
 
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
-use lazy_static::lazy_static;
 use xmpp_parsers::{
     delay::Delay,
     message::{Message, MessageType, Subject as MessageSubject},
@@ -30,26 +33,15 @@ use xmpp_parsers::{
     },
     presence::{Presence, Type as PresenceType},
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
-    BareJid, Element, FullJid, Jid,
+    BareJid, Element, Jid,
 };
-
-lazy_static! {
-    static ref COMPONENT_JID: BareJid = BareJid::from_str("muc.component").unwrap();
-}
 
 #[tokio::test]
 async fn test_join_presence_empty_room() {
-    let from = FullJid::from_str("foo@bar/qxx").unwrap();
-    let to = COMPONENT_JID
-        .clone()
-        .with_node("room")
-        .with_resource("nick");
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-
     // <x xmlns='http://jabber.org/protocol/muc'/>
     let join: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(from.clone()))
-        .with_to(Jid::Full(to.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
@@ -62,13 +54,13 @@ async fn test_join_presence_empty_room() {
     // - Empty subject.
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(to.clone()))
-            .with_to(Jid::Full(from.clone()))
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
                 items: vec![{
                     let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item.jid = Some(from.clone());
+                    item.jid = Some(LOUISE_FULL1.clone());
                     item
                 }],
             }
@@ -77,14 +69,14 @@ async fn test_join_presence_empty_room() {
 
     component.expect_message(
         move |mut out| {
-            let roomjid = COMPONENT_JID.clone().with_node("room");
+            let roomjid = ROOM1_BARE.clone();
 
             let mut subjects = BTreeMap::new();
             subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
             let expected: Element = Message {
                 // Set by the first participant
-                from: Some(Jid::Full(to)),
-                to: Some(Jid::Full(from)),
+                from: Some(Jid::Full(LOUISE_ROOM1_PART.clone())),
+                to: Some(Jid::Full(LOUISE_FULL1.clone())),
                 id: None,
                 type_: MessageType::Groupchat,
                 bodies: BTreeMap::new(),
@@ -111,7 +103,7 @@ async fn test_join_presence_empty_room() {
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 
     assert_eq!(rooms.len(), 1);
-    match rooms.get(&roomjid) {
+    match rooms.get(&ROOM1_BARE) {
         Some(room) => assert_eq!(room.occupants.len(), 1),
         None => panic!(),
     }
@@ -119,26 +111,16 @@ async fn test_join_presence_empty_room() {
 
 #[tokio::test]
 async fn test_join_presence_nick_already_assigned() {
-    let nick = "nick";
-
-    let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-    let realjid2 = FullJid::from_str("qxx@bar/foo").unwrap();
-    let participant = COMPONENT_JID
-        .clone()
-        .with_node("room")
-        .with_resource(nick.clone());
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-
     // <x xmlns='http://jabber.org/protocol/muc'/>
     let join1: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid1.clone()))
-        .with_to(Jid::Full(participant.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
     let join2: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid2.clone()))
-        .with_to(Jid::Full(participant.clone())) // Same participant JID
+        .with_from(Jid::Full(SUGAKO_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone())) // Same participant JID
         .with_payloads(vec![Muc::new().into()])
         .into();
 
@@ -150,20 +132,20 @@ async fn test_join_presence_nick_already_assigned() {
 
     component.expect(
         Presence::new(PresenceType::Error)
-            .with_from(participant)
-            .with_to(realjid2)
+            .with_from(LOUISE_ROOM1_PART.clone())
+            .with_to(Jid::Full(SUGAKO_FULL1.clone()))
             .with_payloads(vec![StanzaError::new(
                 ErrorType::Cancel,
                 DefinedCondition::Conflict,
                 "en",
-                format!("Nickname conflict: {}", nick),
+                format!("Nickname conflict: {}", LOUISE_NICK),
             )
             .into()]),
     );
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 
-    match rooms.get(&roomjid) {
+    match rooms.get(&ROOM1_BARE) {
         Some(room) => assert_eq!(room.occupants.len(), 1),
         None => panic!(),
     }
@@ -171,21 +153,15 @@ async fn test_join_presence_nick_already_assigned() {
 
 #[tokio::test]
 async fn test_join_presence_existing_room() {
-    let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-    let realjid2 = FullJid::from_str("qxx@bar/foo").unwrap();
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-    let participant1 = roomjid.clone().with_resource("nick1");
-    let participant2 = roomjid.clone().with_resource("nick2");
-
     let join1: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid1.clone()))
-        .with_to(Jid::Full(participant1.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
     let join2: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid2.clone()))
-        .with_to(Jid::Full(participant2.clone()))
+        .with_from(Jid::Full(SUGAKO_FULL1.clone()))
+        .with_to(Jid::Full(SUGAKO_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
@@ -198,8 +174,8 @@ async fn test_join_presence_existing_room() {
     // Participant1 presence for participant2
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(participant1.clone()))
-            .with_to(Jid::Full(realjid2.clone()))
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(SUGAKO_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: Vec::new(),
                 items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
@@ -210,8 +186,8 @@ async fn test_join_presence_existing_room() {
     // Participant2 presence for participant1
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(participant2.clone()))
-            .with_to(Jid::Full(realjid1.clone()))
+            .with_from(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: Vec::new(),
                 items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
@@ -222,13 +198,13 @@ async fn test_join_presence_existing_room() {
     // self-presence for participant2
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(participant2))
-            .with_to(Jid::Full(realjid2.clone()))
+            .with_from(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+            .with_to(Jid::Full(SUGAKO_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
                 items: vec![{
                     let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item.jid = Some(realjid2.clone());
+                    item.jid = Some(SUGAKO_FULL1.clone());
                     item
                 }],
             }
@@ -241,8 +217,8 @@ async fn test_join_presence_existing_room() {
             subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
             let expected: Element = Message {
                 // Set by the first participant
-                from: Some(Jid::Full(participant1)),
-                to: Some(Jid::Full(realjid2)),
+                from: Some(Jid::Full(LOUISE_ROOM1_PART.clone())),
+                to: Some(Jid::Full(SUGAKO_FULL1.clone())),
                 id: None,
                 type_: MessageType::Groupchat,
                 bodies: BTreeMap::new(),
@@ -268,7 +244,7 @@ async fn test_join_presence_existing_room() {
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 
-    match rooms.get(&roomjid) {
+    match rooms.get(&ROOM1_BARE) {
         Some(room) => assert_eq!(room.occupants.len(), 2),
         None => panic!(),
     }
@@ -276,21 +252,15 @@ async fn test_join_presence_existing_room() {
 
 #[tokio::test]
 async fn test_presence_resync() {
-    let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-    let realjid2 = FullJid::from_str("qxx@bar/foo").unwrap();
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-    let participant1 = roomjid.clone().with_resource("nick1");
-    let participant2 = roomjid.clone().with_resource("nick2");
-
     let join1: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid1.clone()))
-        .with_to(Jid::Full(participant1.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
     let join2: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid2.clone()))
-        .with_to(Jid::Full(participant2.clone()))
+        .with_from(Jid::Full(SUGAKO_FULL1.clone()))
+        .with_to(Jid::Full(SUGAKO_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
@@ -307,8 +277,8 @@ async fn test_presence_resync() {
     // Resync: Participant2 presence for participant1
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(participant2.clone()))
-            .with_to(Jid::Full(realjid1.clone()))
+            .with_from(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: Vec::new(),
                 items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
@@ -319,13 +289,13 @@ async fn test_presence_resync() {
     // Resync: Participant1 self-presence
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(participant1))
-            .with_to(Jid::Full(realjid1.clone()))
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
                 items: vec![{
                     let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item.jid = Some(realjid1.clone());
+                    item.jid = Some(LOUISE_FULL1.clone());
                     item
                 }],
             }
@@ -334,7 +304,7 @@ async fn test_presence_resync() {
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 
-    match rooms.get(&roomjid) {
+    match rooms.get(&ROOM1_BARE) {
         Some(room) => assert_eq!(room.occupants.len(), 2),
         None => panic!(),
     }
@@ -342,13 +312,9 @@ async fn test_presence_resync() {
 
 #[tokio::test]
 async fn test_leave_non_existing_room() {
-    let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-    let participant1 = roomjid.clone().with_resource("nick1");
-
     let leave1: Element = Presence::new(PresenceType::Unavailable)
-        .with_from(Jid::Full(realjid1.clone()))
-        .with_to(Jid::Full(participant1.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .into();
 
     // Non-existing room
@@ -360,19 +326,15 @@ async fn test_leave_non_existing_room() {
 
 #[tokio::test]
 async fn test_leave_last_participant() {
-    let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-    let participant1 = roomjid.clone().with_resource("nick1");
-
     let join1: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid1.clone()))
-        .with_to(Jid::Full(participant1.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
     let leave1: Element = Presence::new(PresenceType::Unavailable)
-        .with_from(Jid::Full(realjid1.clone()))
-        .with_to(Jid::Full(participant1.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .into();
 
     // Last occupant
@@ -384,8 +346,8 @@ async fn test_leave_last_participant() {
 
     component.expect(
         Presence::new(PresenceType::Unavailable)
-            .with_from(Jid::Full(participant1.clone()))
-            .with_to(Jid::Full(realjid1.clone()))
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence],
                 items: vec![MucItem::new(Affiliation::Owner, Role::None)],
@@ -400,27 +362,21 @@ async fn test_leave_last_participant() {
 
 #[tokio::test]
 async fn test_leave_room_not_last() {
-    let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-    let realjid2 = FullJid::from_str("qxx@bar/foo").unwrap();
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-    let participant1 = roomjid.clone().with_resource("nick1");
-    let participant2 = roomjid.clone().with_resource("nick2");
-
     let join1: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid1.clone()))
-        .with_to(Jid::Full(participant1.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
     let join2: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid2.clone()))
-        .with_to(Jid::Full(participant2.clone()))
+        .with_from(Jid::Full(SUGAKO_FULL1.clone()))
+        .with_to(Jid::Full(SUGAKO_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
     let leave2: Element = Presence::new(PresenceType::Unavailable)
-        .with_from(Jid::Full(realjid2.clone()))
-        .with_to(Jid::Full(participant2.clone()))
+        .with_from(Jid::Full(SUGAKO_FULL1.clone()))
+        .with_to(Jid::Full(SUGAKO_ROOM1_PART.clone()))
         .into();
 
     // Room still has occupants after leave
@@ -436,8 +392,8 @@ async fn test_leave_room_not_last() {
 
     component.expect(
         Presence::new(PresenceType::Unavailable)
-            .with_from(Jid::Full(participant2.clone()))
-            .with_to(Jid::Full(realjid1.clone()))
+            .with_from(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: Vec::new(),
                 items: vec![MucItem::new(Affiliation::Owner, Role::None)],
@@ -447,8 +403,8 @@ async fn test_leave_room_not_last() {
 
     component.expect(
         Presence::new(PresenceType::Unavailable)
-            .with_from(Jid::Full(participant2.clone()))
-            .with_to(Jid::Full(realjid2.clone()))
+            .with_from(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+            .with_to(Jid::Full(SUGAKO_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence],
                 items: vec![MucItem::new(Affiliation::Owner, Role::None)],
@@ -458,7 +414,7 @@ async fn test_leave_room_not_last() {
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
     assert_eq!(rooms.len(), 1);
-    match rooms.get(&roomjid) {
+    match rooms.get(&ROOM1_BARE) {
         Some(room) => assert_eq!(room.occupants.len(), 1),
         None => panic!(),
     }
@@ -466,21 +422,15 @@ async fn test_leave_room_not_last() {
 
 #[tokio::test]
 async fn test_join_msn() {
-    let barejid = BareJid::from_str("foo@bar").unwrap();
-    let realjid1 = barejid.clone().with_resource("qxx");
-    let realjid2 = barejid.clone().with_resource("hah");
-    let roomjid = COMPONENT_JID.clone().with_node("room");
-    let participant1 = roomjid.clone().with_resource("nick1");
-
     let join1: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid1.clone()))
-        .with_to(Jid::Full(participant1.clone()))
+        .with_from(Jid::Full(LOUISE_FULL1.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
     let join2: Element = Presence::new(PresenceType::None)
-        .with_from(Jid::Full(realjid2.clone()))
-        .with_to(Jid::Full(participant1.clone()))
+        .with_from(Jid::Full(LOUISE_FULL2.clone()))
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
         .with_payloads(vec![Muc::new().into()])
         .into();
 
@@ -489,71 +439,71 @@ async fn test_join_msn() {
 
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(participant1.clone()))
-            .with_to(Jid::Full(realjid1.clone()))
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
                 items: vec![{
                     let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item.jid = Some(realjid1.clone());
+                    item.jid = Some(LOUISE_FULL1.clone());
                     item
                 }],
             }
             .into()]),
     );
 
-    component.expect_message(|_| (), "Subject message for participant1");
+    component.expect_message(|_| (), "Subject message for session1");
 
     // New session joins
-    // Participant1 presence for participant2
+    // Participant1 presence for session2
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(participant1.clone()))
-            .with_to(Jid::Full(realjid1.clone()))
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: Vec::new(),
                 items: {
                     let item = MucItem::new(Affiliation::Owner, Role::Moderator);
                     let mut item1 = item.clone();
-                    item1.jid = Some(realjid1.clone());
+                    item1.jid = Some(LOUISE_FULL1.clone());
                     let mut item2 = item.clone();
-                    item2.jid = Some(realjid2.clone());
+                    item2.jid = Some(LOUISE_FULL2.clone());
                     vec![item1, item2]
                 },
             }
             .into()]),
     );
 
-    // Self-presence for participant2
+    // Self-presence for session2
     component.expect(
         Presence::new(PresenceType::None)
-            .with_from(Jid::Full(participant1.clone()))
-            .with_to(Jid::Full(realjid2.clone()))
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL2.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
                 items: {
                     let item = MucItem::new(Affiliation::Owner, Role::Moderator);
                     let mut item1 = item.clone();
-                    item1.jid = Some(realjid1.clone());
+                    item1.jid = Some(LOUISE_FULL1.clone());
                     let mut item2 = item.clone();
-                    item2.jid = Some(realjid2.clone());
+                    item2.jid = Some(LOUISE_FULL2.clone());
                     vec![item1, item2]
                 },
             }
             .into()]),
     );
 
-    component.expect_message(|_| (), "Subject message for participant2");
+    component.expect_message(|_| (), "Subject message for session2");
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 
     assert_eq!(rooms.len(), 1);
-    match rooms.get(&roomjid) {
+    match rooms.get(&ROOM1_BARE) {
         Some(room) => {
             assert_eq!(room.occupants.len(), 1);
             assert_eq!(
                 room.occupants
-                    .get(&participant1.resource)
+                    .get(&LOUISE_ROOM1_PART.resource)
                     .unwrap()
                     .sessions
                     .len(),

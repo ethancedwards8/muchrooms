@@ -13,8 +13,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#[cfg(test)]
 mod iq;
-
-#[cfg(test)]
 mod presence;
+#[allow(dead_code)]
+mod templates;

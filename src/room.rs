@@ -320,7 +320,7 @@ pub struct Occupant {
 }
 
 impl Occupant {
-    fn new(room: &Room, real: FullJid, nick: Nick) -> Occupant {
+    pub fn new(room: &Room, real: FullJid, nick: Nick) -> Occupant {
         Occupant {
             real: BareJid::from(real.clone()),
             participant: room.jid.clone().with_resource(nick.clone()),
