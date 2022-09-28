@@ -75,6 +75,8 @@ impl Room {
         mode: BroadcastPresence,
     ) -> Result<(), Error> {
         let leave = matches!(mode, BroadcastPresence::Leave);
+        let sync = matches!(mode, BroadcastPresence::Join | BroadcastPresence::Resync);
+        let update = matches!(mode, BroadcastPresence::Join | BroadcastPresence::Update);
 
         // All participants to new participant
         let presence_to_new = Presence::new(if leave {
@@ -104,9 +106,6 @@ impl Room {
             )],
         }
         .into()]);
-
-        let sync = matches!(mode, BroadcastPresence::Join | BroadcastPresence::Resync);
-        let update = matches!(mode, BroadcastPresence::Join | BroadcastPresence::Update);
 
         for (_, other) in self.occupants.iter() {
             if own_occupant.nick == other.nick {
