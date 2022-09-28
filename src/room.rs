@@ -286,6 +286,22 @@ impl Room {
         Ok(())
     }
 
+    pub async fn update_presence<C: ComponentTrait>(
+        &mut self,
+        component: &mut C,
+        realjid: Session,
+        nick: Nick,
+    ) -> Result<(), Error> {
+        self.broadcast_presence(
+            component,
+            self.get_occupant(&realjid, &nick)?,
+            &realjid,
+            BroadcastPresence::Update,
+        )
+        .await?;
+        Ok(())
+    }
+
     pub async fn remove_session<C: ComponentTrait>(
         &mut self,
         component: &mut C,
@@ -303,6 +319,20 @@ impl Room {
         }
 
         Ok(())
+    }
+
+    /// Looks for the occupant associated with the provided nick and ensure the session is part of
+    /// it.
+    pub fn get_occupant(&self, realjid: &Session, nick: &Nick) -> Result<&Occupant, Error> {
+        if let Some(occupant) = self.occupants.get(nick) {
+            if occupant.sessions.contains(realjid) {
+                Ok(occupant)
+            } else {
+                Err(Error::NonexistantSession(realjid.clone()))
+            }
+        } else {
+            Err(Error::ParticipantNotFound(nick.clone()))
+        }
     }
 
     pub fn is_joined<J: Into<Jid>>(&self, _jid: &J) -> bool {

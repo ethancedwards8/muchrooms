@@ -195,11 +195,7 @@ async fn handle_presence<C: ComponentTrait>(
                     _ => ControlFlow::Continue(()),
                 });
 
-        // TODO: Handle presence probes, remove the return here.
         // TODO: check for features in the Muc element.
-        if let ControlFlow::Continue(_) = muc {
-            return Ok(());
-        }
 
         // Presences to MUC come from resources not accounts
         if let Jid::Full(realjid) = presence.from.clone().unwrap() &&
@@ -211,23 +207,31 @@ async fn handle_presence<C: ComponentTrait>(
             // Room already exists
             if let Some(room) = rooms.get_mut(&roomjid) {
                 debug!("Presence received to existing room: {}", &roomjid);
-                match room.add_session(component, realjid.clone(), nick).await {
-                    Ok(_) => (),
-                    Err(Error::NickAlreadyAssigned(nick)) => {
-                        let error = Presence::new(PresenceType::Error)
-                            .with_from(participant)
-                            .with_to(realjid)
-                            .with_payloads(vec![
-                                StanzaError::new(
-                                    ErrorType::Cancel,
-                                    DefinedCondition::Conflict,
-                                    "en",
-                                    format!("Nickname conflict: {}", nick),
-                                ).into()
-                            ]);
-                        component.send_stanza(error).await?;
-                    },
-                    err => err.unwrap(),
+                if let ControlFlow::Break(_) = muc {
+                    match room.add_session(component, realjid.clone(), nick).await {
+                        Ok(_) => (),
+                        Err(Error::NickAlreadyAssigned(nick)) => {
+                            let error = Presence::new(PresenceType::Error)
+                                .with_from(participant)
+                                .with_to(realjid)
+                                .with_payloads(vec![
+                                    StanzaError::new(
+                                        ErrorType::Cancel,
+                                        DefinedCondition::Conflict,
+                                        "en",
+                                        format!("Nickname conflict: {}", nick),
+                                    ).into()
+                                ]);
+                            component.send_stanza(error).await?;
+                        },
+                        err => err.unwrap(),
+                    }
+                } else if let ControlFlow::Continue(_) = muc {
+                    if room.is_joined(&realjid) {
+                        room.update_presence(component, realjid.clone(), nick).await?
+                    } else {
+                        // TODO: We don't want to support GC1. Error
+                    }
                 }
             } else {
                 debug!("Presence received to new room: {}", &roomjid);

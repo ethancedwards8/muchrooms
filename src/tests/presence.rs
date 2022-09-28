@@ -17,8 +17,8 @@ use crate::component::TestComponent;
 use crate::handlers::handle_stanza;
 use crate::room::Room;
 use crate::tests::templates::{
-    LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART, ROOM1_BARE, SUGAKO_FULL1,
-    SUGAKO_ROOM1_PART,
+    two_participant_room, LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART, ROOM1_BARE,
+    SUGAKO_FULL1, SUGAKO_ROOM1_PART,
 };
 
 use std::collections::{BTreeMap, HashMap};
@@ -512,4 +512,31 @@ async fn test_join_msn() {
         }
         None => panic!(),
     }
+}
+
+#[tokio::test]
+async fn test_presence_update_joined() {
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+    rooms.insert(ROOM1_BARE.clone(), two_participant_room(ROOM1_BARE.clone()));
+
+    let update1: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(SUGAKO_FULL1.clone()))
+        .with_to(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+        .with_show(PresenceShow::Away)
+        .into();
+
+    let mut component = TestComponent::new(vec![update1]);
+
+    component.expect(
+        Presence::new(PresenceType::None)
+            .with_from(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
+            .with_payloads(vec![MucUser {
+                status: Vec::new(),
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+            }
+            .into()]),
+    );
+
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
 }

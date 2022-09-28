@@ -75,3 +75,16 @@ pub fn one_participant_room(roomjid: BareJid) -> Room {
     );
     room
 }
+
+pub fn two_participant_room(roomjid: BareJid) -> Room {
+    let mut room = Room::new(roomjid.clone());
+    room.occupants.insert(
+        String::from(LOUISE_NICK),
+        Occupant::new(&room, LOUISE_FULL1.clone(), String::from(LOUISE_NICK)),
+    );
+    room.occupants.insert(
+        String::from(SUGAKO_NICK),
+        Occupant::new(&room, SUGAKO_FULL1.clone(), String::from(SUGAKO_NICK)),
+    );
+    room
+}

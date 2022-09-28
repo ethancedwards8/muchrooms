@@ -25,6 +25,7 @@ pub enum Error {
     NickAlreadyAssigned(String),
     NonexistantSession(FullJid),
     SessionAlreadyExists(FullJid),
+    ParticipantNotFound(String),
     Xmpp(Box<TokioXMPPError>),
     Parser(Box<ParserError>),
 }
@@ -38,6 +39,7 @@ impl fmt::Display for Error {
             Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {}", err),
             Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {}", err),
             Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {}", err),
+            Error::ParticipantNotFound(err) => write!(f, "Participant not found: {}", err),
             Error::Xmpp(err) => write!(f, "XMPP error: {}", err),
             Error::Parser(err) => write!(f, "Parser error: {}", err),
         }
