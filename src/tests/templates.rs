@@ -16,7 +16,10 @@
 use crate::room::{Occupant, Room};
 use std::str::FromStr;
 use std::sync::LazyLock;
-use xmpp_parsers::{BareJid, FullJid};
+use xmpp_parsers::{
+    presence::{Presence, Type as PresenceType},
+    BareJid, FullJid,
+};
 
 pub const COMPONENT_JID: LazyLock<BareJid> =
     LazyLock::new(|| BareJid::from_str("commons.social").unwrap());
@@ -69,22 +72,31 @@ pub const PETER_ROOM1_PART: LazyLock<FullJid> =
 
 pub fn one_participant_room(roomjid: BareJid) -> Room {
     let mut room = Room::new(roomjid.clone());
+    let presence_louise = Presence::new(PresenceType::None)
+        .with_from(LOUISE_FULL1.clone())
+        .with_to(LOUISE_ROOM1_PART.clone());
     room.occupants.insert(
         String::from(LOUISE_NICK),
-        Occupant::new(&room, LOUISE_FULL1.clone(), String::from(LOUISE_NICK)),
+        Occupant::new(presence_louise).unwrap(),
     );
     room
 }
 
 pub fn two_participant_room(roomjid: BareJid) -> Room {
     let mut room = Room::new(roomjid.clone());
+    let presence_louise = Presence::new(PresenceType::None)
+        .with_from(LOUISE_FULL1.clone())
+        .with_to(LOUISE_ROOM1_PART.clone());
+    let presence_sugako = Presence::new(PresenceType::None)
+        .with_from(SUGAKO_FULL1.clone())
+        .with_to(SUGAKO_ROOM1_PART.clone());
     room.occupants.insert(
         String::from(LOUISE_NICK),
-        Occupant::new(&room, LOUISE_FULL1.clone(), String::from(LOUISE_NICK)),
+        Occupant::new(presence_louise).unwrap(),
     );
     room.occupants.insert(
         String::from(SUGAKO_NICK),
-        Occupant::new(&room, SUGAKO_FULL1.clone(), String::from(SUGAKO_NICK)),
+        Occupant::new(presence_sugako).unwrap(),
     );
     room
 }

@@ -13,11 +13,13 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+use crate::room::Session;
+
 use std::error::Error as StdError;
 use std::fmt;
 
 use tokio_xmpp::Error as TokioXMPPError;
-use xmpp_parsers::{Error as ParserError, FullJid, Jid, JidParseError};
+use xmpp_parsers::{Error as ParserError, Jid, JidParseError};
 
 #[derive(Debug)]
 pub enum Error {
@@ -27,10 +29,15 @@ pub enum Error {
     NickAlreadyAssigned(String),
     /// Raised when editing or fetching an occupant with a session that isn't associated with the
     /// occupant.
-    NonexistantSession(FullJid),
-    SessionAlreadyExists(FullJid),
+    NonexistantSession(Session),
+    SessionAlreadyExists(Session),
     /// Raised when fetching an occupant with a nickname that isn't assigned in the room.
     ParticipantNotFound(String),
+    /// Raised whenever an operation is applied to a session which isn't the primary session, used
+    /// for Multi-Session Nick support.
+    SecondarySession(Session),
+    /// Raised when a JID was supposed to be present
+    MissingJid,
     /// Jid Parse errors
     Jid(Box<JidParseError>),
     /// TokioXMPP errors
@@ -46,9 +53,11 @@ impl fmt::Display for Error {
         match self {
             Error::MismatchJids(jid1, jid2) => write!(f, "Mismatch Jids: {}, {}", jid1, jid2),
             Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {}", err),
-            Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {}", err),
-            Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {}", err),
+            Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {:?}", err),
+            Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {:?}", err),
             Error::ParticipantNotFound(err) => write!(f, "Participant not found: {}", err),
+            Error::SecondarySession(err) => write!(f, "Secondary session: {:?}", err),
+            Error::MissingJid => write!(f, "Missing JID"),
             Error::Jid(err) => write!(f, "Jid Parse error: {}", err),
             Error::Xmpp(err) => write!(f, "XMPP error: {}", err),
             Error::Parser(err) => write!(f, "Parser error: {}", err),

@@ -16,4 +16,4 @@
 mod iq;
 mod presence;
 #[allow(dead_code)]
-mod templates;
+pub mod templates;

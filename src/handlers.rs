@@ -15,7 +15,7 @@
 
 use crate::component::ComponentTrait;
 use crate::error::Error;
-use crate::room::{Nick, Room};
+use crate::room::Room;
 
 use std::collections::{BTreeMap, HashMap};
 use std::ops::ControlFlow;
@@ -189,6 +189,7 @@ async fn handle_presence<C: ComponentTrait>(
         let muc =
             presence
                 .payloads
+                .clone()
                 .into_iter()
                 .try_for_each(|payload| match Muc::try_from(payload) {
                     Ok(muc) => ControlFlow::Break(muc),
@@ -202,13 +203,12 @@ async fn handle_presence<C: ComponentTrait>(
            let Jid::Full(participant) = presence.to.clone().unwrap() {
 
             let roomjid = BareJid::from(participant.clone());
-            let nick: Nick = participant.resource.clone();
 
             // Room already exists
             if let Some(room) = rooms.get_mut(&roomjid) {
                 debug!("Presence received to existing room: {}", &roomjid);
                 if let ControlFlow::Break(_) = muc {
-                    match room.add_session(component, realjid.clone(), nick).await {
+                    match room.add_session(component, presence.clone()).await {
                         Ok(_) => (),
                         Err(Error::NickAlreadyAssigned(nick)) => {
                             let error = Presence::new(PresenceType::Error)
@@ -228,7 +228,7 @@ async fn handle_presence<C: ComponentTrait>(
                     }
                 } else if let ControlFlow::Continue(_) = muc {
                     if room.is_joined(&realjid) {
-                        room.update_presence(component, realjid.clone(), nick).await?
+                        room.update_presence(component, presence.clone()).await?
                     } else {
                         // TODO: We don't want to support GC1. Error
                     }
@@ -236,13 +236,13 @@ async fn handle_presence<C: ComponentTrait>(
             } else {
                 debug!("Presence received to new room: {}", &roomjid);
                 let mut room = Room::new(roomjid.clone());
-                room.add_session(component, realjid, nick).await.unwrap();
+                room.add_session(component, presence.clone()).await.unwrap();
                 let _ = rooms.insert(roomjid, room);
             }
         }
     } else if presence.type_ == PresenceType::Unavailable &&
-      let Jid::Full(realjid) = presence.from.unwrap() &&
-      let Jid::Full(participant) = presence.to.unwrap() {
+      let Jid::Full(realjid) = presence.from.clone().unwrap() &&
+      let Jid::Full(participant) = presence.to.clone().unwrap() {
 
         let roomjid = BareJid::from(participant.clone());
 
@@ -258,7 +258,7 @@ async fn handle_presence<C: ComponentTrait>(
                 ).into()
             ]);
         if let Some(mut room) = rooms.remove(&roomjid) {
-            match room.remove_session(component, realjid, participant.resource.clone()).await {
+            match room.remove_session(component, presence.clone()).await {
                 Ok(()) => (),
                 Err(Error::NonexistantSession(_)) => {
                     component.send_stanza(error).await.unwrap();

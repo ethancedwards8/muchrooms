@@ -31,7 +31,7 @@ use xmpp_parsers::{
         user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
         Muc, MucUser,
     },
-    presence::{Presence, Type as PresenceType},
+    presence::{Presence, Show as PresenceShow, Type as PresenceType},
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
     BareJid, Element, Jid,
 };
@@ -350,7 +350,11 @@ async fn test_leave_last_participant() {
             .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence],
-                items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+                items: vec![{
+                    let mut item = MucItem::new(Affiliation::Owner, Role::None);
+                    item.jid = Some(LOUISE_FULL1.clone());
+                    item
+                }],
             }
             .into()]),
     );
@@ -407,7 +411,11 @@ async fn test_leave_room_not_last() {
             .with_to(Jid::Full(SUGAKO_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence],
-                items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+                items: vec![{
+                    let mut item = MucItem::new(Affiliation::Owner, Role::None);
+                    item.jid = Some(SUGAKO_FULL1.clone());
+                    item
+                }],
             }
             .into()]),
     );
@@ -514,6 +522,7 @@ async fn test_join_msn() {
     }
 }
 
+#[ignore]
 #[tokio::test]
 async fn test_presence_update_joined() {
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
@@ -535,7 +544,8 @@ async fn test_presence_update_joined() {
                 status: Vec::new(),
                 items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
             }
-            .into()]),
+            .into()])
+            .with_show(PresenceShow::Away),
     );
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
