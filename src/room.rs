@@ -384,7 +384,7 @@ impl Room {
 }
 
 /// An occupant session
-#[derive(Debug, Clone, Eq)]
+#[derive(Debug, Clone)]
 pub struct Session {
     pub presence: Presence,
     pub real: FullJid,
@@ -445,7 +445,7 @@ impl TryFrom<Presence> for Session {
 }
 
 /// An occupant in a room. May contain multiple sessions (Multi-Session Nicks)
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Occupant {
     /// Public Jid for the Occupant
     pub real: BareJid,
