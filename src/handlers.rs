@@ -86,9 +86,10 @@ async fn handle_iq_ping<C: ComponentTrait>(
 ) -> Result<(), Error> {
     match Ping::try_from(payload) {
         Ok(_) => {
-            let success = Iq::empty_result(iq.from.as_ref().unwrap().clone(), iq.id.clone());
-            let from = iq.from.unwrap();
+            let from = iq.from.clone().unwrap();
             let to = iq.to.unwrap();
+            let success = Iq::empty_result(iq.from.as_ref().unwrap().clone(), iq.id.clone())
+                .with_to(from.clone());
 
             // Pinging a participant
             if let Jid::Full(participant) = to.clone() {
@@ -132,11 +133,13 @@ async fn handle_iq_ping<C: ComponentTrait>(
                 StanzaError {
                     type_: ErrorType::Modify,
                     defined_condition: DefinedCondition::NotAcceptable,
-                    by: Some(Jid::Bare(BareJid::from(to))),
+                    by: Some(Jid::Bare(BareJid::from(to.clone()))),
                     texts: BTreeMap::new(),
                     other: None,
                 },
-            );
+            )
+            .with_to(from.clone())
+            .with_from(to);
             component.send_stanza(error).await?;
 
             Ok(())

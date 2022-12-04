@@ -87,10 +87,11 @@ async fn test_self_ping_answer() {
     let mut component = TestComponent::new(vec![join, disco, ping]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    component.expect_presence(|_| (), "Self-presence");
-    component.expect_message(|_| (), "Subject");
+    component.expect_presence(Jid::Full(LOUISE_FULL1.clone()), |_| (), "Self-presence");
+    component.expect_message(Jid::Full(LOUISE_FULL1.clone()), |_| (), "Subject");
 
     component.expect_iq(
+        Jid::Full(LOUISE_FULL1.clone()),
         |iq| {
             if let IqType::Result(Some(el)) = iq.payload {
                 if let Ok(result) = DiscoInfoResult::try_from(el) {
@@ -132,16 +133,20 @@ async fn test_self_ping_participant_non_existing() {
     let mut component = TestComponent::new(vec![ping]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    component.expect(Into::<Element>::into(Iq::from_error(
-        "ping",
-        StanzaError {
-            type_: ErrorType::Modify,
-            defined_condition: DefinedCondition::NotAcceptable,
-            by: Some(Jid::Bare(roomjid)),
-            texts: BTreeMap::new(),
-            other: None,
-        },
-    )));
+    component.expect(Into::<Element>::into(
+        Iq::from_error(
+            "ping",
+            StanzaError {
+                type_: ErrorType::Modify,
+                defined_condition: DefinedCondition::NotAcceptable,
+                by: Some(Jid::Bare(roomjid)),
+                texts: BTreeMap::new(),
+                other: None,
+            },
+        )
+        .with_to(realjid1.clone())
+        .with_from(Jid::Full(participant1.clone())),
+    ));
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 }

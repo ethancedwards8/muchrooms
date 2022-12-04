@@ -68,6 +68,7 @@ async fn test_join_presence_empty_room() {
     );
 
     component.expect_message(
+        Jid::Full(LOUISE_FULL1.clone()),
         move |mut out| {
             let roomjid = ROOM1_BARE.clone();
 
@@ -127,8 +128,16 @@ async fn test_join_presence_nick_already_assigned() {
     let mut component = TestComponent::new(vec![join1, join2]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    component.expect_presence(|_| (), "Self-presence for first participant");
-    component.expect_message(|_| (), "Subject for first participant");
+    component.expect_presence(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Self-presence for first participant",
+    );
+    component.expect_message(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Subject for first participant",
+    );
 
     component.expect(
         Presence::new(PresenceType::Error)
@@ -168,8 +177,16 @@ async fn test_join_presence_existing_room() {
     let mut component = TestComponent::new(vec![join1, join2]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    component.expect_presence(|_| (), "Self-presence for participant1");
-    component.expect_message(|_| (), "Subject for participant1");
+    component.expect_presence(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Self-presence for participant1",
+    );
+    component.expect_message(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Subject for participant1",
+    );
 
     // Participant1 presence for participant2
     component.expect(
@@ -212,6 +229,7 @@ async fn test_join_presence_existing_room() {
     );
 
     component.expect_message(
+        Jid::Full(SUGAKO_FULL1.clone()),
         |el| {
             let mut subjects = BTreeMap::new();
             subjects.insert(String::from("en"), MessageSubject::from_str("").unwrap());
@@ -267,12 +285,36 @@ async fn test_presence_resync() {
     let mut component = TestComponent::new(vec![join1.clone(), join2, join1]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    component.expect_presence(|_| (), "Self-presence for participant1");
-    component.expect_message(|_| (), "Subject for participant1");
-    component.expect_presence(|_| (), "Participant1 presence for participant2");
-    component.expect_presence(|_| (), "Participant2 presence for participant1");
-    component.expect_presence(|_| (), "Self-presence for participant2");
-    component.expect_message(|_| (), "Subject for participant2");
+    component.expect_presence(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Self-presence for participant1",
+    );
+    component.expect_message(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Subject for participant1",
+    );
+    component.expect_presence(
+        Jid::Full(SUGAKO_FULL1.clone()),
+        |_| (),
+        "Participant1 presence for participant2",
+    );
+    component.expect_presence(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Participant2 presence for participant1",
+    );
+    component.expect_presence(
+        Jid::Full(SUGAKO_FULL1.clone()),
+        |_| (),
+        "Self-presence for participant2",
+    );
+    component.expect_message(
+        Jid::Full(SUGAKO_FULL1.clone()),
+        |_| (),
+        "Subject for participant2",
+    );
 
     // Resync: Participant2 presence for participant1
     component.expect(
@@ -341,8 +383,16 @@ async fn test_leave_last_participant() {
     let mut component = TestComponent::new(vec![join1, leave1]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    component.expect_presence(|_| (), "Self-presence for participant1");
-    component.expect_message(|_| (), "Subject for participant1");
+    component.expect_presence(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Self-presence for participant1",
+    );
+    component.expect_message(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Subject for participant1",
+    );
 
     component.expect(
         Presence::new(PresenceType::Unavailable)
@@ -387,12 +437,36 @@ async fn test_leave_room_not_last() {
     let mut component = TestComponent::new(vec![join1, join2, leave2]);
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    component.expect_presence(|_| (), "Self-presence for participant1");
-    component.expect_message(|_| (), "Subject message for participant1");
-    component.expect_presence(|_| (), "Participant1 presence for participant2");
-    component.expect_presence(|_| (), "Self-presence for participant2");
-    component.expect_presence(|_| (), "Participant2 presence for participant1");
-    component.expect_message(|_| (), "Subject message for participant2");
+    component.expect_presence(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Self-presence for participant1",
+    );
+    component.expect_message(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Subject message for participant1",
+    );
+    component.expect_presence(
+        Jid::Full(SUGAKO_FULL1.clone()),
+        |_| (),
+        "Participant1 presence for participant2",
+    );
+    component.expect_presence(
+        Jid::Full(SUGAKO_FULL1.clone()),
+        |_| (),
+        "Self-presence for participant2",
+    );
+    component.expect_presence(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Participant2 presence for participant1",
+    );
+    component.expect_message(
+        Jid::Full(SUGAKO_FULL1.clone()),
+        |_| (),
+        "Subject message for participant2",
+    );
 
     component.expect(
         Presence::new(PresenceType::Unavailable)
@@ -460,7 +534,11 @@ async fn test_join_msn() {
             .into()]),
     );
 
-    component.expect_message(|_| (), "Subject message for session1");
+    component.expect_message(
+        Jid::Full(LOUISE_FULL1.clone()),
+        |_| (),
+        "Subject message for session1",
+    );
 
     // New session joins
     // Participant1 presence for session2
@@ -501,7 +579,11 @@ async fn test_join_msn() {
             .into()]),
     );
 
-    component.expect_message(|_| (), "Subject message for session2");
+    component.expect_message(
+        Jid::Full(LOUISE_FULL2.clone()),
+        |_| (),
+        "Subject message for session2",
+    );
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 

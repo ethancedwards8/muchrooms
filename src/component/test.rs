@@ -16,7 +16,7 @@
 use crate::component::ComponentTrait;
 use crate::error::Error;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::marker::Send;
 use std::ops::Deref;
@@ -26,7 +26,7 @@ use std::thread;
 
 use async_trait::async_trait;
 use futures::{task::Poll, Stream};
-use xmpp_parsers::{iq::Iq, message::Message, presence::Presence, Element};
+use xmpp_parsers::{iq::Iq, message::Message, presence::Presence, Element, Jid};
 
 enum Expect {
     /// Simple Element
@@ -113,7 +113,7 @@ impl From<Message> for TestElement {
 #[derive(Debug)]
 pub struct Component {
     in_buffer: VecDeque<TestElement>,
-    expect_buffer: VecDeque<Expect>,
+    expect_buffer: HashMap<Jid, VecDeque<Expect>>,
 }
 
 impl Component {
@@ -125,82 +125,115 @@ impl Component {
                     .map(|el| TestElement(el))
                     .collect::<Vec<_>>(),
             ),
-            expect_buffer: VecDeque::new(),
+            expect_buffer: HashMap::new(),
+        }
+    }
+
+    fn add_expect(&mut self, stream: Jid, expect: Expect) {
+        match self.expect_buffer.get_mut(&stream) {
+            Some(buf) => buf.push_back(expect),
+            None => {
+                let mut buf = VecDeque::new();
+                buf.push_back(expect);
+                self.expect_buffer.insert(stream, buf);
+            }
         }
     }
 
     /// Adds elements to be expected, in the order they're being added
     pub fn expect<E: Into<TestElement>>(&mut self, el: E) {
-        self.expect_buffer.push_back(Expect::Element(el.into()))
+        let element: TestElement = el.into();
+        let dest: Jid = match element.attr("to") {
+            Some(to) => to.parse().unwrap(),
+            None => panic!("A destination Jid is needed on expected stanzas"),
+        };
+
+        self.add_expect(dest, Expect::Element(element.into()))
     }
 
     pub fn expect_iq<F: FnOnce(Iq) + Send + 'static, S: Into<String>>(
         &mut self,
+        stream: Jid,
         callback: F,
         desc: S,
     ) {
-        self.expect_buffer
-            .push_back(Expect::Iq(Box::new(callback), desc.into()))
+        self.add_expect(stream, Expect::Iq(Box::new(callback), desc.into()))
     }
 
     pub fn expect_message<F: FnOnce(Message) + Send + 'static, S: Into<String>>(
         &mut self,
+        stream: Jid,
         callback: F,
         desc: S,
     ) {
-        self.expect_buffer
-            .push_back(Expect::Message(Box::new(callback), desc.into()))
+        self.add_expect(stream, Expect::Message(Box::new(callback), desc.into()))
     }
 
     pub fn expect_presence<F: FnOnce(Presence) + Send + 'static, S: Into<String>>(
         &mut self,
+        stream: Jid,
         callback: F,
         desc: S,
     ) {
-        self.expect_buffer
-            .push_back(Expect::Presence(Box::new(callback), desc.into()))
+        self.add_expect(stream, Expect::Presence(Box::new(callback), desc.into()))
     }
 
     fn send_stanza_inner<E: Into<TestElement> + Send>(&mut self, el: E) -> Result<(), Error> {
         let out: TestElement = el.into();
-        let expected = self.expect_buffer.pop_front();
+        let dest: Jid = match out.attr("to") {
+            Some(to) => to.parse().unwrap(),
+            None => panic!("A destination Jid is needed on outgoing stanzas"),
+        };
 
-        match expected {
-            Some(expected) => match expected {
-                Expect::Element(el) => {
-                    let (expected, actual) = (String::from(&el), String::from(&out));
-                    if expected != actual {
-                        panic!(
-                            r#"assertion failed: `(actual == expected)`
-   actual: `{}`,
- expected: `{}`"#,
-                            actual, expected
-                        )
-                    }
-                }
-                Expect::Iq(cb, _) => match Iq::try_from(out.0.clone()) {
-                    Ok(iq) => cb(iq),
-                    _ => panic!(
-                        "Mismatch stanza type. Expected iq, got: {}",
-                        String::from(&out)
-                    ),
-                },
-                Expect::Message(cb, _) => match Message::try_from(out.0.clone()) {
-                    Ok(message) => cb(message),
-                    _ => panic!(
-                        "Mismatch stanza type. Expected message, got: {}",
-                        String::from(&out)
-                    ),
-                },
-                Expect::Presence(cb, _) => match Presence::try_from(out.0.clone()) {
-                    Ok(presence) => cb(presence),
-                    _ => panic!(
-                        "Mismatch stanza type. Expected presence, got: {}",
-                        String::from(&out)
-                    ),
-                },
-            },
+        let empty_buf = match self.expect_buffer.get_mut(&dest) {
+            Some(buf) => {
+                let expected = buf.pop_front();
+
+                match expected {
+                    Some(expected) => match expected {
+                        Expect::Element(el) => {
+                            let (expected, actual) = (String::from(&el), String::from(&out));
+                            if expected != actual {
+                                panic!(
+                                    r#"assertion failed: `(actual == expected)`
+  actual: `{}`,
+expected: `{}`"#,
+                                    actual, expected
+                                )
+                            }
+                        }
+                        Expect::Iq(cb, _) => match Iq::try_from(out.0.clone()) {
+                            Ok(iq) => cb(iq),
+                            _ => panic!(
+                                "Mismatch stanza type. Expected iq, got: {}",
+                                String::from(&out)
+                            ),
+                        },
+                        Expect::Message(cb, _) => match Message::try_from(out.0.clone()) {
+                            Ok(message) => cb(message),
+                            _ => panic!(
+                                "Mismatch stanza type. Expected message, got: {}",
+                                String::from(&out)
+                            ),
+                        },
+                        Expect::Presence(cb, _) => match Presence::try_from(out.0.clone()) {
+                            Ok(presence) => cb(presence),
+                            _ => panic!(
+                                "Mismatch stanza type. Expected presence, got: {}",
+                                String::from(&out)
+                            ),
+                        },
+                    },
+                    None => panic!("Missing matching expected element: {:?}", out),
+                };
+                // Do we need to remove the empty VecDeque from the HashMap?
+                buf.is_empty()
+            }
             None => panic!("Missing matching expected element: {:?}", out),
+        };
+
+        if empty_buf {
+            self.expect_buffer.remove(&dest);
         }
 
         Ok(())
