@@ -21,7 +21,9 @@
 mod component;
 mod error;
 mod handlers;
+mod occupant;
 mod room;
+mod session;
 
 #[cfg(test)]
 mod tests;

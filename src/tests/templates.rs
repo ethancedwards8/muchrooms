@@ -13,7 +13,8 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-use crate::room::{Occupant, Room};
+use crate::occupant::Occupant;
+use crate::room::Room;
 use std::str::FromStr;
 use std::sync::LazyLock;
 use xmpp_parsers::{
