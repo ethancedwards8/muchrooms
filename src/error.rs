@@ -38,6 +38,8 @@ pub enum Error {
     SecondarySession(Session),
     /// Raised when a JID was supposed to be present
     MissingJid,
+    /// Unhandled Iq with error description
+    UnhandledIq(String),
     /// Jid Parse errors
     Jid(Box<JidParseError>),
     /// TokioXMPP errors
@@ -58,6 +60,7 @@ impl fmt::Display for Error {
             Error::ParticipantNotFound(err) => write!(f, "Participant not found: {}", err),
             Error::SecondarySession(err) => write!(f, "Secondary session: {:?}", err),
             Error::MissingJid => write!(f, "Missing JID"),
+            Error::UnhandledIq(err) => write!(f, "Unhandled Iq: {:?}", err),
             Error::Jid(err) => write!(f, "Jid Parse error: {}", err),
             Error::Xmpp(err) => write!(f, "XMPP error: {}", err),
             Error::Parser(err) => write!(f, "Parser error: {}", err),

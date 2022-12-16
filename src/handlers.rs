@@ -91,7 +91,7 @@ async fn handle_iq_ping<C: ComponentTrait>(
             let success = Iq::empty_result(iq.from.as_ref().unwrap().clone(), iq.id.clone())
                 .with_to(from.clone());
 
-            // Pinging a participant
+            // Pinging a participant. The resource needs to be currently joined.
             if let Jid::Full(participant) = to.clone() {
                 // TODO: Reply from participant if joined and nick is correct
                 let bare = BareJid::from(to.clone());
@@ -112,17 +112,12 @@ async fn handle_iq_ping<C: ComponentTrait>(
                     let domain = BareJid::from_str(&to.domain).unwrap();
                     let success = success.clone().with_from(Jid::Bare(domain));
                     component.send_stanza(success).await?;
-                // Pinging a room
+                // Pinging a room. User is required to have an affiliation other than none if
+                // member-only.
                 } else {
-                    if let Some(room) = rooms.get(&to) {
-                        if room.is_joined(&from) {
-                            let success = success.clone().with_from(Jid::Bare(to));
-                            component.send_stanza(success).await?;
-                            return Ok(());
-                        }
-                    }
-                    let success = success.clone().with_from(Jid::Bare(to));
-                    component.send_stanza(success).await?;
+                    return Err(Error::UnhandledIq(String::from(
+                        "Pinging a room is not yet supported",
+                    )));
                 }
 
                 return Ok(());
@@ -158,29 +153,63 @@ async fn handle_iq<C: ComponentTrait>(
 ) -> Result<(), Error> {
     match iq.payload {
         IqType::Get(ref payload) => {
-            if payload.is("query", ns::DISCO_INFO) {
-                handle_iq_disco(component, iq.clone(), payload.clone()).await?
-            } else if payload.is("ping", ns::PING) {
-                handle_iq_ping(component, iq.clone(), payload.clone(), rooms).await?
-            } else {
-                // We MUST answer unhandled get iqs with a service-unavailable error.
-                let error = StanzaError::new(
-                    ErrorType::Cancel,
-                    DefinedCondition::ServiceUnavailable,
-                    "en",
-                    "No handler defined for this kind of iq.",
-                );
-                let iq: Element = Iq::from_error(iq.id, error)
-                    .with_from(iq.to.unwrap())
-                    .with_to(iq.from.unwrap())
-                    .into();
-                component.send_stanza(iq).await?;
+            let iq_result = {
+                if payload.is("query", ns::DISCO_INFO) {
+                    handle_iq_disco(component, iq.clone(), payload.clone()).await
+                } else if payload.is("ping", ns::PING) {
+                    handle_iq_ping(component, iq.clone(), payload.clone(), rooms).await
+                } else {
+                    // We MUST answer unhandled get iqs with a service-unavailable error.
+                    handle_unhandled_iq(
+                        component,
+                        iq.id.clone(),
+                        iq.to.clone().unwrap(),
+                        iq.from.clone().unwrap(),
+                        "en",
+                        "No handler defined for this kind of iq.",
+                    )
+                    .await
+                }
+            };
+
+            match iq_result {
+                Ok(()) => (),
+                Err(Error::UnhandledIq(desc)) => {
+                    handle_unhandled_iq(
+                        component,
+                        iq.id,
+                        iq.to.unwrap(),
+                        iq.from.unwrap(),
+                        "en",
+                        desc.as_str(),
+                    )
+                    .await?
+                }
+                err => err?,
             }
         }
         _ => error!("Not handled iq: {:?}", iq),
     }
 
     Ok(())
+}
+
+async fn handle_unhandled_iq<C: ComponentTrait>(
+    component: &mut C,
+    id: String,
+    from: Jid,
+    to: Jid,
+    lang: &str,
+    desc: &str,
+) -> Result<(), Error> {
+    let error = StanzaError::new(
+        ErrorType::Cancel,
+        DefinedCondition::ServiceUnavailable,
+        lang,
+        desc,
+    );
+    let iq: Element = Iq::from_error(id, error).with_from(from).with_to(to).into();
+    component.send_stanza(iq).await
 }
 
 async fn handle_presence<C: ComponentTrait>(

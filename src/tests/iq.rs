@@ -150,3 +150,40 @@ async fn test_self_ping_participant_non_existing() {
 
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 }
+
+#[tokio::test]
+async fn test_ping_room() {
+    let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
+    let roomjid = COMPONENT_JID.clone().with_node("room");
+
+    let ping: Element = Iq {
+        from: Some(realjid1.clone()),
+        to: Some(Jid::Bare(roomjid.clone())),
+        id: String::from("ping"),
+        payload: IqType::Get(Ping {}.into()),
+    }
+    .into();
+
+    let mut component = TestComponent::new(vec![ping]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+
+    component.expect_iq(
+        realjid1.clone(),
+        move |iq| {
+            let from = roomjid.clone();
+            let to = realjid1.clone();
+            assert_eq!(iq.from.unwrap(), Jid::Bare(from));
+            assert_eq!(iq.to.unwrap(), to);
+            match iq.payload {
+                IqType::Error(err) => {
+                    assert_eq!(err.type_, ErrorType::Cancel);
+                    assert_eq!(err.defined_condition, DefinedCondition::ServiceUnavailable);
+                }
+                payload => panic!("Unexpected payload for iq ping reply: {:?}", payload),
+            }
+        },
+        "ServiceUnavailable iq error",
+    );
+
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
+}
