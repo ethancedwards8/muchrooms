@@ -27,7 +27,10 @@ use xmpp_parsers::{
     disco::{DiscoInfoQuery, DiscoInfoResult, Feature, Identity},
     iq::{Iq, IqType},
     message::Message,
-    muc::Muc,
+    muc::{
+        user::{Affiliation, Item as MucItem, Reason, Role, Status as MucStatus},
+        Muc, MucUser,
+    },
     ns,
     ping::Ping,
     presence::{Presence, Type as PresenceType},
@@ -244,8 +247,8 @@ async fn handle_presence<C: ComponentTrait>(
                         Ok(_) => (),
                         Err(Error::NickAlreadyAssigned(nick)) => {
                             let error = Presence::new(PresenceType::Error)
-                                .with_from(participant)
-                                .with_to(realjid)
+                                .with_from(participant.clone())
+                                .with_to(realjid.clone())
                                 .with_payloads(vec![
                                     StanzaError::new(
                                         ErrorType::Cancel,
@@ -259,10 +262,28 @@ async fn handle_presence<C: ComponentTrait>(
                         err => err.unwrap(),
                     }
                 } else if let ControlFlow::Continue(_) = muc {
-                    if room.is_joined(&realjid) {
-                        room.update_presence(component, presence.clone()).await?
-                    } else {
-                        // TODO: We don't want to support GC1. Error
+                    match room.update_presence(component, presence.clone()).await {
+                        Ok(()) => (),
+                        Err(Error::ParticipantNotFound(_)) => {
+                            let error = Presence::new(PresenceType::Unavailable)
+                                .with_from(participant)
+                                .with_to(realjid)
+                                .with_payloads(vec![MucUser {
+                                    status: vec![
+                                        MucStatus::SelfPresence,
+                                        MucStatus::Kicked,
+                                        MucStatus::ServiceErrorKick,
+                                    ],
+                                    items: {
+                                        let mut item = MucItem::new(Affiliation::None, Role::None);
+                                        item.reason = Some(Reason(String::from("You are not in the room.")));
+                                        vec![item]
+                                    },
+                                }
+                                .into()]);
+                            component.send_stanza(error).await?
+                        },
+                        err => err?,
                     }
                 }
             } else {

@@ -18,7 +18,7 @@ use crate::handlers::handle_stanza;
 use crate::room::Room;
 use crate::tests::templates::{
     two_participant_room, LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART, ROOM1_BARE,
-    SUGAKO_FULL1, SUGAKO_ROOM1_PART,
+    ROSA_FULL1, ROSA_ROOM1_PART, SUGAKO_FULL1, SUGAKO_ROOM1_PART,
 };
 
 use std::collections::{BTreeMap, HashMap};
@@ -28,7 +28,7 @@ use xmpp_parsers::{
     delay::Delay,
     message::{Message, MessageType, Subject as MessageSubject},
     muc::{
-        user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
+        user::{Affiliation, Item as MucItem, Reason, Role, Status as MucStatus},
         Muc, MucUser,
     },
     presence::{Presence, Show as PresenceShow, Type as PresenceType},
@@ -633,26 +633,40 @@ async fn test_presence_update_joined() {
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 }
 
-#[ignore]
 #[tokio::test]
 async fn test_presence_update_not_joined() {
     // https://xmpp.org/extensions/xep-0045.html#example-43
     // GC1 join presence
-    // <presence
-    //     from='coven@chat.shakespeare.lit/thirdwitch'
-    //     to='hag66@shakespeare.lit/pda'
-    //     type='unavailable'>
-    //   <x xmlns='http://jabber.org/protocol/muc#user'>
-    //     <item affiliation='none' role='none'>
-    //       <reason>You are not in the room.</reason>
-    //     </item>
-    //     <status code='110'/>
-    //     <status code='307'/>
-    //     <status code='333'/>
-    //   </x>
-    // </presence>
 
-    todo!()
+    let update: Element = Presence::new(PresenceType::None)
+        .with_from(Jid::Full(ROSA_FULL1.clone()))
+        .with_to(Jid::Full(ROSA_ROOM1_PART.clone()))
+        .into();
+
+    let mut component = TestComponent::new(vec![update]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+    rooms.insert(ROOM1_BARE.clone(), two_participant_room(ROOM1_BARE.clone()));
+
+    component.expect(
+        Presence::new(PresenceType::Unavailable)
+            .with_from(Jid::Full(ROSA_ROOM1_PART.clone()))
+            .with_to(Jid::Full(ROSA_FULL1.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![
+                    MucStatus::SelfPresence,
+                    MucStatus::Kicked,
+                    MucStatus::ServiceErrorKick,
+                ],
+                items: {
+                    let mut item = MucItem::new(Affiliation::None, Role::None);
+                    item.reason = Some(Reason(String::from("You are not in the room.")));
+                    vec![item]
+                },
+            }
+            .into()]),
+    );
+
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
 }
 
 #[ignore]
