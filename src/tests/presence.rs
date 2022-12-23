@@ -17,8 +17,8 @@ use crate::component::TestComponent;
 use crate::handlers::handle_stanza;
 use crate::room::Room;
 use crate::tests::templates::{
-    two_participant_room, LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART, ROOM1_BARE,
-    ROSA_FULL1, ROSA_ROOM1_PART, SUGAKO_FULL1, SUGAKO_ROOM1_PART,
+    new_room, two_participant_room, LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART,
+    ROOM1_BARE, ROSA_FULL1, ROSA_ROOM1_PART, SUGAKO_FULL1, SUGAKO_NICK, SUGAKO_ROOM1_PART,
 };
 
 use std::collections::{BTreeMap, HashMap};
@@ -669,9 +669,73 @@ async fn test_presence_update_not_joined() {
     handle_stanza(&mut component, &mut rooms).await.unwrap();
 }
 
-#[ignore]
 #[tokio::test]
 async fn test_presence_leave_msn() {
     // Ensure the occupant is still valid even though a first session left
-    todo!()
+
+    let leave: Element = Presence::new(PresenceType::Unavailable)
+        .with_from(Jid::Full(LOUISE_FULL2.clone())) // Not the first session
+        .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
+        .into();
+
+    let mut component = TestComponent::new(vec![leave]);
+    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+    rooms.insert(
+        ROOM1_BARE.clone(),
+        new_room(
+            ROOM1_BARE.clone(),
+            vec![
+                (LOUISE_FULL1.clone(), LOUISE_NICK),
+                (SUGAKO_FULL1.clone(), SUGAKO_NICK),
+                (LOUISE_FULL2.clone(), LOUISE_NICK),
+            ],
+        )
+        .await,
+    );
+
+    // 110 to the leaving session
+    component.expect(
+        Presence::new(PresenceType::Unavailable)
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL2.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![MucStatus::SelfPresence],
+                items: {
+                    let mut item1 = MucItem::new(Affiliation::Owner, Role::Moderator);
+                    item1.jid = Some(LOUISE_FULL1.clone());
+                    let mut item2 = MucItem::new(Affiliation::Owner, Role::None);
+                    item2.jid = Some(LOUISE_FULL2.clone());
+                    vec![item1, item2]
+                },
+            }
+            .into()]),
+    );
+
+    // Unavailable presence to the other MSN session with @jid of the leaving session
+    component.expect(
+        Presence::new(PresenceType::Unavailable)
+            .with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
+            .with_to(Jid::Full(LOUISE_FULL1.clone()))
+            .with_payloads(vec![MucUser {
+                status: vec![],
+                items: {
+                    let mut item1 = MucItem::new(Affiliation::Owner, Role::Moderator);
+                    item1.jid = Some(LOUISE_FULL1.clone());
+                    let mut item2 = MucItem::new(Affiliation::Owner, Role::None);
+                    item2.jid = Some(LOUISE_FULL2.clone());
+                    vec![item1, item2]
+                },
+            }
+            .into()]),
+    );
+
+    // Presence update to other participants is not necessary as the main session (LOUISE_FULL1) is
+    // still alive
+
+    handle_stanza(&mut component, &mut rooms).await.unwrap();
+
+    let occupants = &rooms.get(&ROOM1_BARE).unwrap().occupants;
+    let louise = occupants.get(LOUISE_NICK);
+    assert!(louise.is_some());
+    assert_eq!(louise.unwrap().sessions.len(), 1);
 }

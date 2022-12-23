@@ -42,6 +42,12 @@ impl Occupant {
         })
     }
 
+    /// Return the primary session used in MSN context
+    // TODO: Criteria for primary session may change later on.
+    pub fn get_primary_session(&self) -> &Session {
+        &self.sessions[0]
+    }
+
     /// Add a new session to the occupant
     pub fn add_session(&mut self, presence: Presence) -> Result<(), Error> {
         let new_session = Session::try_from(presence)?;

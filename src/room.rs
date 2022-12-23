@@ -77,6 +77,7 @@ impl Room {
         let update = matches!(mode, BroadcastPresence::Join | BroadcastPresence::Update);
 
         let own_session = Session::try_from(presence)?;
+        let own_session_is_primary = own_occupant.get_primary_session() == &own_session;
 
         // All participants to new participant
         let presence_to_new = Presence::new(if leave {
@@ -126,6 +127,11 @@ impl Room {
                     if session.real == own_session.real {
                         continue;
                     }
+                    // If own_session is leaving, and it is not the primary
+                    // session, don't advertize the leave.
+                    if leave && !own_session_is_primary {
+                        continue;
+                    }
 
                     let presence = presence_to_old
                         .clone()
@@ -140,7 +146,11 @@ impl Room {
             .iter()
             .map(|session| MucItem {
                 affiliation: Affiliation::Owner,
-                role: if leave { Role::None } else { Role::Moderator },
+                role: if leave && session == &own_session {
+                    Role::None
+                } else {
+                    Role::Moderator
+                },
                 jid: Some(session.real.clone()),
                 nick: None,
                 actor: None,
@@ -338,6 +348,11 @@ impl Room {
             .await?;
 
             occupant.remove_session(session.presence)?;
+            if occupant.iter().len() > 0 {
+                let _ = self
+                    .occupants
+                    .insert(session.participant.resource.clone(), occupant);
+            }
         } else {
             // TODO: Error
         }
