@@ -33,11 +33,12 @@ pub struct Occupant {
 impl Occupant {
     /// New occupant
     pub fn new(presence: Presence) -> Result<Occupant, Error> {
+        let participant = presence.to.clone().map(FullJid::try_from).unwrap().unwrap();
         let session = Session::try_from(presence)?;
         Ok(Occupant {
-            real: BareJid::from(session.real.clone()),
-            participant: session.participant.clone(),
-            nick: session.participant.resource.clone(),
+            real: BareJid::from(session.real().clone()),
+            nick: participant.resource.clone(),
+            participant: participant,
             sessions: vec![session],
         })
     }
@@ -51,15 +52,15 @@ impl Occupant {
     /// Add a new session to the occupant
     pub fn add_session(&mut self, presence: Presence) -> Result<(), Error> {
         let new_session = Session::try_from(presence)?;
-        if BareJid::from(new_session.real.clone()) != self.real {
+        if BareJid::from(new_session.real().clone()) != self.real {
             return Err(Error::MismatchJids(
                 Jid::from(self.real.clone()),
-                Jid::from(new_session.real),
+                Jid::from(new_session.real().clone()),
             ));
         }
 
         for session in &self.sessions {
-            if &new_session.real == &session.real {
+            if new_session.real() == session.real() {
                 return Err(Error::SessionAlreadyExists(new_session));
             }
         }
@@ -74,7 +75,7 @@ impl Occupant {
 
         let len = self.sessions.len();
         self.sessions
-            .retain(|session| session.real != own_session.real);
+            .retain(|session| session.real() != own_session.real());
 
         // An item has been removed
         if len != self.sessions.len() {
@@ -86,7 +87,7 @@ impl Occupant {
 
     /// Update session presence
     pub fn update_presence(&mut self, presence: Presence) -> Result<(), Error> {
-        let own_session = Session::with_nick(presence, self.participant.resource.clone())?;
+        let own_session = Session::try_from(presence)?;
 
         for (i, session) in self.sessions.iter().enumerate() {
             if &own_session == session {
@@ -175,7 +176,7 @@ mod tests {
             .with_show(PresenceShow::Xa);
 
         match occupant.update_presence(presence2.clone()) {
-            Err(Error::SecondarySession(session)) if session.real == *LOUISE_FULL2 => (),
+            Err(Error::SecondarySession(session)) if session.real() == &*LOUISE_FULL2 => (),
             err => panic!(
                 "Should return Error::SecondarySession(Session {{ {:?} }}), returned: {:?}",
                 *LOUISE_FULL2, err,
@@ -183,7 +184,7 @@ mod tests {
         }
         assert_eq!(
             occupant.sessions[1],
-            Session::with_nick(presence2.clone(), LOUISE_NICK.clone()).unwrap()
+            Session::try_from(presence2.clone()).unwrap()
         );
 
         let presence_leave_louise2 = Presence::new(PresenceType::Unavailable)
@@ -192,7 +193,7 @@ mod tests {
         occupant.remove_session(presence_leave_louise2).unwrap();
 
         match occupant.update_presence(presence2) {
-            Err(Error::NonexistantSession(session)) if session.real == *LOUISE_FULL2 => (),
+            Err(Error::NonexistantSession(session)) if session.real() == &*LOUISE_FULL2 => (),
             err => panic!(
                 "Should return Error::SecondarySession(Session {{ {:?} }}), returned: {:?}",
                 *LOUISE_FULL2, err,

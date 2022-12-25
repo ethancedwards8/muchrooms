@@ -15,7 +15,7 @@
 
 use crate::error::Error;
 
-use xmpp_parsers::{presence::Presence, BareJid, FullJid};
+use xmpp_parsers::{presence::Presence, FullJid, Jid};
 
 pub type Nick = String;
 
@@ -23,8 +23,6 @@ pub type Nick = String;
 #[derive(Debug, Clone)]
 pub struct Session {
     pub presence: Presence,
-    pub real: FullJid,
-    pub participant: FullJid,
 }
 
 impl Session {
@@ -33,29 +31,24 @@ impl Session {
         presence
     }
 
-    /// Instanciate a Session from a presence which is adressed to the room JID.
-    pub fn with_nick<N: Into<Nick>>(presence: Presence, nick: N) -> Result<Session, Error> {
-        let presence = Session::filter_presence(presence);
-        Ok(Session {
-            real: presence
-                .from
-                .clone()
-                .map(FullJid::try_from)
-                .ok_or(Error::MissingJid)??,
-            participant: presence
-                .to
-                .clone()
-                .map(BareJid::from)
-                .ok_or(Error::MissingJid)?
-                .with_resource(nick.into()),
-            presence,
-        })
+    pub fn real(&self) -> &FullJid {
+        match &self.presence.from {
+            Some(Jid::Full(full)) => full,
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn participant(&self) -> &FullJid {
+        match &self.presence.to {
+            Some(Jid::Full(full)) => full,
+            _ => unreachable!(),
+        }
     }
 }
 
 impl PartialEq for Session {
     fn eq(&self, other: &Session) -> bool {
-        self.real == other.real && self.participant == other.participant
+        self.real() == other.real() && self.participant() == other.participant()
     }
 }
 
@@ -64,18 +57,6 @@ impl TryFrom<Presence> for Session {
 
     fn try_from(presence: Presence) -> Result<Session, Error> {
         let presence = Session::filter_presence(presence);
-        Ok(Session {
-            real: presence
-                .from
-                .clone()
-                .map(FullJid::try_from)
-                .ok_or(Error::MissingJid)??,
-            participant: presence
-                .to
-                .clone()
-                .map(FullJid::try_from)
-                .ok_or(Error::MissingJid)??,
-            presence,
-        })
+        Ok(Session { presence })
     }
 }

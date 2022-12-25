@@ -85,7 +85,7 @@ impl Room {
         } else {
             PresenceType::None
         })
-        .with_to(Jid::Full(own_session.real.clone()))
+        .with_to(Jid::Full(own_session.real().clone()))
         .with_payloads(vec![MucUser {
             status: Vec::new(),
             items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
@@ -98,7 +98,7 @@ impl Room {
         } else {
             PresenceType::None
         })
-        .with_from(Jid::Full(own_session.participant.clone()))
+        .with_from(Jid::Full(own_occupant.participant.clone()))
         .with_payloads(vec![MucUser {
             status: Vec::new(),
             items: vec![MucItem::new(
@@ -124,7 +124,7 @@ impl Room {
                 // Send presence from participant to others.
                 for session in other.iter() {
                     // Skip sending if it's us.
-                    if session.real == own_session.real {
+                    if session.real() == own_session.real() {
                         continue;
                     }
                     // If own_session is leaving, and it is not the primary
@@ -135,7 +135,7 @@ impl Room {
 
                     let presence = presence_to_old
                         .clone()
-                        .with_to(Jid::Full(session.real.clone()));
+                        .with_to(Jid::Full(session.real().clone()));
                     component.send_stanza(presence).await?;
                 }
             }
@@ -151,7 +151,7 @@ impl Room {
                 } else {
                     Role::Moderator
                 },
-                jid: Some(session.real.clone()),
+                jid: Some(session.real().clone()),
                 nick: None,
                 actor: None,
                 continue_: None,
@@ -174,7 +174,7 @@ impl Room {
             }
             let presence = session_presence
                 .clone()
-                .with_to(Jid::Full(session.real.clone()))
+                .with_to(Jid::Full(session.real().clone()))
                 .with_payloads(vec![MucUser {
                     status: vec![],
                     items: self_items.clone(),
@@ -192,7 +192,7 @@ impl Room {
                 PresenceType::None
             })
             .with_from(Jid::Full(own_occupant.participant.clone()))
-            .with_to(own_session.real.clone())
+            .with_to(own_session.real().clone())
             .with_payloads(vec![MucUser {
                 status: if leave {
                     vec![MucStatus::SelfPresence]
@@ -222,7 +222,7 @@ impl Room {
             self.subject = Some((subject, setter, stamp));
         }
 
-        let mut subject = Message::new(Some(Jid::Full(session.real)));
+        let mut subject = Message::new(Some(Jid::Full(session.real().clone())));
         subject.from = Some(Jid::Full(
             self.subject.as_ref().unwrap().1.participant.clone(),
         ));
@@ -246,8 +246,8 @@ impl Room {
         presence: Presence,
     ) -> Result<(), Error> {
         let new_session = Session::try_from(presence)?;
-        let new_nick = new_session.participant.resource.clone();
-        let realjid = new_session.real.clone();
+        let new_nick = new_session.participant().resource.clone();
+        let realjid = new_session.real().clone();
 
         // Ensure nick isn't already assigned
         self.occupants.iter().try_for_each(|(nick, occupant)| {
@@ -338,7 +338,7 @@ impl Room {
     ) -> Result<(), Error> {
         let session = Session::try_from(presence)?;
         // If occupant doesn't exist, ignore.
-        if let Some(mut occupant) = self.occupants.remove(&session.participant.resource) {
+        if let Some(mut occupant) = self.occupants.remove(&session.participant().resource) {
             self.broadcast_presence(
                 component,
                 &occupant,
@@ -347,11 +347,11 @@ impl Room {
             )
             .await?;
 
-            occupant.remove_session(session.presence)?;
+            occupant.remove_session(session.presence.clone())?;
             if occupant.iter().len() > 0 {
                 let _ = self
                     .occupants
-                    .insert(session.participant.resource.clone(), occupant);
+                    .insert(session.participant().resource.clone(), occupant);
             }
         } else {
             // TODO: Error
@@ -363,15 +363,15 @@ impl Room {
     /// Fetch the occupant associated with the provided nick and ensure the session is part of
     /// it.
     pub fn get_occupant(&self, session: &Session) -> Result<&Occupant, Error> {
-        if let Some(occupant) = self.occupants.get(&session.participant.resource) {
-            if occupant.contains(&session.real) {
+        if let Some(occupant) = self.occupants.get(&session.participant().resource) {
+            if occupant.contains(session.real()) {
                 Ok(occupant)
             } else {
                 Err(Error::NonexistantSession(session.clone()))
             }
         } else {
             Err(Error::ParticipantNotFound(
-                session.participant.resource.clone(),
+                session.participant().resource.clone(),
             ))
         }
     }
@@ -379,15 +379,15 @@ impl Room {
     /// Fetch a mutable reference of the occupant associated with the provided nick and ensure the
     /// session is part of it.
     pub fn get_mut_occupant(&mut self, session: &Session) -> Result<&mut Occupant, Error> {
-        if let Some(occupant) = self.occupants.get_mut(&session.participant.resource) {
-            if occupant.contains(&session.real) {
+        if let Some(occupant) = self.occupants.get_mut(&session.participant().resource) {
+            if occupant.contains(session.real()) {
                 Ok(occupant)
             } else {
                 Err(Error::NonexistantSession(session.clone()))
             }
         } else {
             Err(Error::ParticipantNotFound(
-                session.participant.resource.clone(),
+                session.participant().resource.clone(),
             ))
         }
     }

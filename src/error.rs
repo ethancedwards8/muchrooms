@@ -36,8 +36,10 @@ pub enum Error {
     /// Raised whenever an operation is applied to a session which isn't the primary session, used
     /// for Multi-Session Nick support.
     SecondarySession(Session),
-    /// Raised when a JID was supposed to be present
-    MissingJid,
+    /// The origin (from) JID isn't of the expected for (bare or full)
+    InvalidOriginJid,
+    /// The destination (to) JID isn't of the expected for (bare or full)
+    InvalidDestinationJid,
     /// Unhandled Iq with error description
     UnhandledIq(String),
     /// Jid Parse errors
@@ -59,7 +61,8 @@ impl fmt::Display for Error {
             Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {:?}", err),
             Error::ParticipantNotFound(err) => write!(f, "Participant not found: {}", err),
             Error::SecondarySession(err) => write!(f, "Secondary session: {:?}", err),
-            Error::MissingJid => write!(f, "Missing JID"),
+            Error::InvalidOriginJid => write!(f, "Invalid origin JID"),
+            Error::InvalidDestinationJid => write!(f, "Invalid destination JID"),
             Error::UnhandledIq(err) => write!(f, "Unhandled Iq: {:?}", err),
             Error::Jid(err) => write!(f, "Jid Parse error: {}", err),
             Error::Xmpp(err) => write!(f, "XMPP error: {}", err),
