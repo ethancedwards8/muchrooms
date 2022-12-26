@@ -49,7 +49,7 @@ impl Session {
 
 impl PartialEq for Session {
     fn eq(&self, other: &Session) -> bool {
-        self.real() == other.real() // && self.participant() == other.participant()
+        self.real() == other.real() && self.participant() == other.participant()
     }
 }
 
