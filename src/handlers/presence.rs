@@ -84,7 +84,7 @@ async fn handle_presence_full_available<C: ComponentTrait>(
         debug!("Presence received to existing room: {}", &roomjid);
         if let ControlFlow::Break(_) = muc {
             // <{muc}x/> was found
-            match room.add_session(component, *presence.clone()).await {
+            match room.add_session(component, presence.clone()).await {
                 Ok(_) => (),
                 Err(Error::NickAlreadyAssigned(nick)) => {
                     let error = Presence::new(PresenceType::Error)
@@ -103,7 +103,7 @@ async fn handle_presence_full_available<C: ComponentTrait>(
             }
         } else if let ControlFlow::Continue(_) = muc {
             // <{muc}x/> wasn't found
-            match room.update_presence(component, *presence.clone()).await {
+            match room.update_presence(component, presence.clone()).await {
                 Ok(()) => (),
                 Err(Error::ParticipantNotFound(_)) => {
                     let error = Presence::new(PresenceType::Unavailable)
@@ -131,9 +131,7 @@ async fn handle_presence_full_available<C: ComponentTrait>(
     } else {
         debug!("Presence received to new room: {}", &roomjid);
         let mut room = Room::new(roomjid.clone());
-        room.add_session(component, *presence.clone())
-            .await
-            .unwrap();
+        room.add_session(component, presence.clone()).await.unwrap();
         let _ = rooms.insert(roomjid, room);
     }
 
@@ -165,7 +163,7 @@ async fn handle_presence_full_unavailable<C: ComponentTrait>(
         )
         .into()]);
     if let Some(mut room) = rooms.remove(&roomjid) {
-        match room.remove_session(component, *presence.clone()).await {
+        match room.remove_session(component, presence.clone()).await {
             Ok(()) => (),
             Err(Error::NonexistantSession(_)) => {
                 component.send_stanza(error).await.unwrap();

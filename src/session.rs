@@ -14,6 +14,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 use crate::error::Error;
+use crate::presence::PresenceFull;
 
 use xmpp_parsers::{presence::Presence, FullJid, Jid};
 
@@ -22,12 +23,12 @@ pub type Nick = String;
 /// An occupant session
 #[derive(Debug, Clone)]
 pub struct Session {
-    pub presence: Presence,
+    pub presence: PresenceFull,
 }
 
 impl Session {
     /// Ensure presence doesn't contain payloads that would impersonate us
-    fn filter_presence(presence: Presence) -> Presence {
+    fn filter_presence(presence: PresenceFull) -> PresenceFull {
         presence
     }
 
@@ -48,7 +49,16 @@ impl Session {
 
 impl PartialEq for Session {
     fn eq(&self, other: &Session) -> bool {
-        self.real() == other.real() && self.participant() == other.participant()
+        self.real() == other.real() // && self.participant() == other.participant()
+    }
+}
+
+impl TryFrom<PresenceFull> for Session {
+    type Error = Error;
+
+    fn try_from(presence: PresenceFull) -> Result<Session, Error> {
+        let presence = Session::filter_presence(presence);
+        Ok(Session { presence })
     }
 }
 
@@ -56,7 +66,9 @@ impl TryFrom<Presence> for Session {
     type Error = Error;
 
     fn try_from(presence: Presence) -> Result<Session, Error> {
-        let presence = Session::filter_presence(presence);
-        Ok(Session { presence })
+        let presence: PresenceFull = PresenceFull::try_from(presence)?;
+        Ok(Session {
+            presence: Session::filter_presence(presence),
+        })
     }
 }

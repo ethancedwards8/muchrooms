@@ -14,6 +14,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 use crate::occupant::Occupant;
+use crate::presence::PresenceFull;
 use crate::room::Room;
 use crate::session::Nick;
 use std::str::FromStr;
@@ -79,7 +80,7 @@ pub fn one_participant_room(roomjid: BareJid) -> Room {
         .with_to(LOUISE_ROOM1_PART.clone());
     room.occupants.insert(
         String::from(LOUISE_NICK),
-        Occupant::new(presence_louise).unwrap(),
+        Occupant::new(PresenceFull::try_from(presence_louise).unwrap()).unwrap(),
     );
     room
 }
@@ -94,11 +95,11 @@ pub fn two_participant_room(roomjid: BareJid) -> Room {
         .with_to(SUGAKO_ROOM1_PART.clone());
     room.occupants.insert(
         String::from(LOUISE_NICK),
-        Occupant::new(presence_louise).unwrap(),
+        Occupant::new(PresenceFull::try_from(presence_louise).unwrap()).unwrap(),
     );
     room.occupants.insert(
         String::from(SUGAKO_NICK),
-        Occupant::new(presence_sugako).unwrap(),
+        Occupant::new(PresenceFull::try_from(presence_sugako).unwrap()).unwrap(),
     );
     room
 }
@@ -111,9 +112,12 @@ pub async fn new_room<N: Into<Nick>>(roomjid: BareJid, sessions: Vec<(FullJid, N
         let nick: Nick = nick.into();
 
         let participant = roomjid.clone().with_resource(nick.clone());
-        let presence = Presence::new(PresenceType::None)
-            .with_to(participant)
-            .with_from(session);
+        let presence = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_to(participant)
+                .with_from(session),
+        )
+        .unwrap();
 
         match room.occupants.get_mut(&nick) {
             Some(occupant) => occupant.add_session(presence).unwrap(),

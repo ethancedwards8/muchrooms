@@ -16,6 +16,7 @@
 use crate::component::ComponentTrait;
 use crate::error::Error;
 use crate::occupant::Occupant;
+use crate::presence::PresenceFull;
 use crate::session::{Nick, Session};
 
 use std::collections::BTreeMap;
@@ -69,7 +70,7 @@ impl Room {
         &self,
         component: &mut C,
         own_occupant: &Occupant,
-        presence: Presence,
+        presence: PresenceFull,
         mode: BroadcastPresence,
     ) -> Result<(), Error> {
         let leave = matches!(mode, BroadcastPresence::Leave);
@@ -243,7 +244,7 @@ impl Room {
     pub async fn add_session<C: ComponentTrait>(
         &mut self,
         component: &mut C,
-        presence: Presence,
+        presence: PresenceFull,
     ) -> Result<(), Error> {
         let new_session = Session::try_from(presence)?;
         let new_nick = new_session.participant().resource.clone();
@@ -310,7 +311,7 @@ impl Room {
     pub async fn update_presence<C: ComponentTrait>(
         &mut self,
         component: &mut C,
-        presence: Presence,
+        presence: PresenceFull,
     ) -> Result<(), Error> {
         let session = Session::try_from(presence)?;
 
@@ -334,7 +335,7 @@ impl Room {
     pub async fn remove_session<C: ComponentTrait>(
         &mut self,
         component: &mut C,
-        presence: Presence,
+        presence: PresenceFull,
     ) -> Result<(), Error> {
         let session = Session::try_from(presence)?;
         // If occupant doesn't exist, ignore.
@@ -425,17 +426,26 @@ mod tests {
         let realjid3 = FullJid::from_str("bar@qxx/foo").unwrap();
         let participant3 = roomjid.clone().with_resource(String::from("nick3"));
 
-        let presence1 = Presence::new(PresenceType::None)
-            .with_from(realjid1.clone())
-            .with_to(participant1.clone());
+        let presence1 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid1.clone())
+                .with_to(participant1.clone()),
+        )
+        .unwrap();
 
-        let presence2 = Presence::new(PresenceType::None)
-            .with_from(realjid2.clone())
-            .with_to(participant2.clone());
+        let presence2 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid2.clone())
+                .with_to(participant2.clone()),
+        )
+        .unwrap();
 
-        let presence3 = Presence::new(PresenceType::None)
-            .with_from(realjid3.clone())
-            .with_to(participant3.clone());
+        let presence3 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid3.clone())
+                .with_to(participant3.clone()),
+        )
+        .unwrap();
 
         let mut room = Room::new(roomjid.clone());
 
@@ -514,17 +524,26 @@ mod tests {
         let realjid3 = FullJid::from_str("bar@qxx/foo").unwrap();
         let participant3 = roomjid.clone().with_resource(String::from("nick3"));
 
-        let presence1 = Presence::new(PresenceType::None)
-            .with_from(realjid1.clone())
-            .with_to(participant1.clone());
+        let presence1 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid1.clone())
+                .with_to(participant1.clone()),
+        )
+        .unwrap();
 
-        let presence2 = Presence::new(PresenceType::None)
-            .with_from(realjid2.clone())
-            .with_to(participant2.clone());
+        let presence2 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid2.clone())
+                .with_to(participant2.clone()),
+        )
+        .unwrap();
 
-        let presence3 = Presence::new(PresenceType::None)
-            .with_from(realjid3.clone())
-            .with_to(participant3.clone());
+        let presence3 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid3.clone())
+                .with_to(participant3.clone()),
+        )
+        .unwrap();
 
         let mut room = Room::new(roomjid.clone());
 
@@ -586,17 +605,26 @@ mod tests {
         let realjid3 = FullJid::from_str("bar@qxx/foo").unwrap();
         let participant3 = roomjid.clone().with_resource(String::from("nick3"));
 
-        let presence1 = Presence::new(PresenceType::None)
-            .with_from(realjid1.clone())
-            .with_to(participant1.clone());
+        let presence1 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid1.clone())
+                .with_to(participant1.clone()),
+        )
+        .unwrap();
 
-        let presence2 = Presence::new(PresenceType::None)
-            .with_from(realjid2.clone())
-            .with_to(participant2.clone());
+        let presence2 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid2.clone())
+                .with_to(participant2.clone()),
+        )
+        .unwrap();
 
-        let presence3 = Presence::new(PresenceType::None)
-            .with_from(realjid3.clone())
-            .with_to(participant3.clone());
+        let presence3 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(realjid3.clone())
+                .with_to(participant3.clone()),
+        )
+        .unwrap();
 
         let mut room = Room::new(roomjid.clone());
 
@@ -689,17 +717,26 @@ mod tests {
 
     #[tokio::test]
     async fn test_broadcast_presence_leave() {
-        let presence_louise = Presence::new(PresenceType::None)
-            .with_from(LOUISE_FULL1.clone())
-            .with_to(LOUISE_ROOM1_PART.clone());
+        let presence_louise = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(LOUISE_FULL1.clone())
+                .with_to(LOUISE_ROOM1_PART.clone()),
+        )
+        .unwrap();
 
-        let presence_sugako = Presence::new(PresenceType::None)
-            .with_from(SUGAKO_FULL1.clone())
-            .with_to(SUGAKO_ROOM1_PART.clone());
+        let presence_sugako = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(SUGAKO_FULL1.clone())
+                .with_to(SUGAKO_ROOM1_PART.clone()),
+        )
+        .unwrap();
 
-        let presence_rosa = Presence::new(PresenceType::None)
-            .with_from(ROSA_FULL1.clone())
-            .with_to(ROSA_ROOM1_PART.clone());
+        let presence_rosa = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(ROSA_FULL1.clone())
+                .with_to(ROSA_ROOM1_PART.clone()),
+        )
+        .unwrap();
 
         let mut room = Room::new(ROOM1_BARE.clone());
 
@@ -756,9 +793,12 @@ mod tests {
                 .into()]),
         );
 
-        let presence_leave = Presence::new(PresenceType::Unavailable)
-            .with_from(ROSA_FULL1.clone())
-            .with_to(ROSA_ROOM1_PART.clone());
+        let presence_leave = PresenceFull::try_from(
+            Presence::new(PresenceType::Unavailable)
+                .with_from(ROSA_FULL1.clone())
+                .with_to(ROSA_ROOM1_PART.clone()),
+        )
+        .unwrap();
 
         room.broadcast_presence(
             &mut component,

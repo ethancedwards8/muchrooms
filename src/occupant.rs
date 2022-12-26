@@ -14,11 +14,12 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 use crate::error::Error;
+use crate::presence::PresenceFull;
 use crate::session::{Nick, Session};
 
 use std::iter::IntoIterator;
 
-use xmpp_parsers::{presence::Presence, BareJid, FullJid, Jid};
+use xmpp_parsers::{BareJid, FullJid, Jid};
 
 /// An occupant in a room. May contain multiple sessions (Multi-Session Nicks)
 #[derive(Debug, Clone, PartialEq)]
@@ -32,7 +33,7 @@ pub struct Occupant {
 
 impl Occupant {
     /// New occupant
-    pub fn new(presence: Presence) -> Result<Occupant, Error> {
+    pub fn new(presence: PresenceFull) -> Result<Occupant, Error> {
         let participant = presence.to.clone().map(FullJid::try_from).unwrap().unwrap();
         let session = Session::try_from(presence)?;
         Ok(Occupant {
@@ -50,7 +51,7 @@ impl Occupant {
     }
 
     /// Add a new session to the occupant
-    pub fn add_session(&mut self, presence: Presence) -> Result<(), Error> {
+    pub fn add_session(&mut self, presence: PresenceFull) -> Result<(), Error> {
         let new_session = Session::try_from(presence)?;
         if BareJid::from(new_session.real().clone()) != self.real {
             return Err(Error::MismatchJids(
@@ -70,7 +71,7 @@ impl Occupant {
     }
 
     /// Remove a session from the occupant
-    pub fn remove_session(&mut self, presence: Presence) -> Result<(), Error> {
+    pub fn remove_session(&mut self, presence: PresenceFull) -> Result<(), Error> {
         let own_session = Session::try_from(presence)?;
 
         let len = self.sessions.len();
@@ -86,7 +87,7 @@ impl Occupant {
     }
 
     /// Update session presence
-    pub fn update_presence(&mut self, presence: Presence) -> Result<(), Error> {
+    pub fn update_presence(&mut self, presence: PresenceFull) -> Result<(), Error> {
         let own_session = Session::try_from(presence)?;
 
         for (i, session) in self.sessions.iter().enumerate() {
@@ -142,38 +143,52 @@ mod tests {
 
     #[tokio::test]
     async fn test_occupant_update_presence() {
-        let presence_louise1 = Presence::new(PresenceType::None)
-            .with_from(LOUISE_FULL1.clone())
-            .with_to(LOUISE_ROOM1_PART.clone());
-        let presence_louise2 = Presence::new(PresenceType::None)
-            .with_from(LOUISE_FULL2.clone())
-            .with_to(LOUISE_ROOM1_PART.clone());
+        let presence_louise1 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(LOUISE_FULL1.clone())
+                .with_to(LOUISE_ROOM1_PART.clone()),
+        )
+        .unwrap();
+        let presence_louise2 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(LOUISE_FULL2.clone())
+                .with_to(LOUISE_ROOM1_PART.clone()),
+        )
+        .unwrap();
 
         let mut occupant = Occupant::new(presence_louise1).unwrap();
         occupant.add_session(presence_louise2).unwrap();
 
-        let presence1 = Presence::new(PresenceType::None)
-            .with_from(LOUISE_FULL1.clone())
-            .with_to(ROOM1_BARE.clone())
-            .with_show(PresenceShow::Away)
-            .with_payloads(vec![
-                Muc::new().into(),
-                MucUser {
-                    status: Vec::new(),
-                    items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-                }
-                .into(),
-            ]);
+        let presence1 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(LOUISE_FULL1.clone())
+                .with_to(LOUISE_ROOM1_PART.clone())
+                .with_show(PresenceShow::Away)
+                .with_payloads(vec![
+                    Muc::new().into(),
+                    MucUser {
+                        status: Vec::new(),
+                        items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+                    }
+                    .into(),
+                ]),
+        )
+        .unwrap();
+
         match occupant.update_presence(presence1.clone()) {
             Ok(()) => (),
             err => panic!("Err: {:?}", err),
         }
+
         assert_eq!(occupant.sessions[0].presence, presence1);
 
-        let presence2 = Presence::new(PresenceType::None)
-            .with_from(LOUISE_FULL2.clone())
-            .with_to(ROOM1_BARE.clone())
-            .with_show(PresenceShow::Xa);
+        let presence2 = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(LOUISE_FULL2.clone())
+                .with_to(LOUISE_ROOM1_PART.clone())
+                .with_show(PresenceShow::Xa),
+        )
+        .unwrap();
 
         match occupant.update_presence(presence2.clone()) {
             Err(Error::SecondarySession(session)) if session.real() == &*LOUISE_FULL2 => (),
@@ -187,9 +202,12 @@ mod tests {
             Session::try_from(presence2.clone()).unwrap()
         );
 
-        let presence_leave_louise2 = Presence::new(PresenceType::Unavailable)
-            .with_from(LOUISE_FULL2.clone())
-            .with_to(LOUISE_ROOM1_PART.clone());
+        let presence_leave_louise2 = PresenceFull::try_from(
+            Presence::new(PresenceType::Unavailable)
+                .with_from(LOUISE_FULL2.clone())
+                .with_to(LOUISE_ROOM1_PART.clone()),
+        )
+        .unwrap();
         occupant.remove_session(presence_leave_louise2).unwrap();
 
         match occupant.update_presence(presence2) {
