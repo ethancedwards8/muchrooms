@@ -33,9 +33,6 @@ pub enum Error {
     SessionAlreadyExists(Session),
     /// Raised when fetching an occupant with a nickname that isn't assigned in the room.
     ParticipantNotFound(String),
-    /// Raised whenever an operation is applied to a session which isn't the primary session, used
-    /// for Multi-Session Nick support.
-    SecondarySession(Session),
     /// The origin (from) JID isn't of the expected for (bare or full)
     InvalidOriginJid,
     /// The destination (to) JID isn't of the expected for (bare or full)
@@ -60,7 +57,6 @@ impl fmt::Display for Error {
             Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {:?}", err),
             Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {:?}", err),
             Error::ParticipantNotFound(err) => write!(f, "Participant not found: {}", err),
-            Error::SecondarySession(err) => write!(f, "Secondary session: {:?}", err),
             Error::InvalidOriginJid => write!(f, "Invalid origin JID"),
             Error::InvalidDestinationJid => write!(f, "Invalid destination JID"),
             Error::UnhandledIq(err) => write!(f, "Unhandled Iq: {:?}", err),

@@ -317,7 +317,7 @@ impl Room {
 
         let occupant = self.get_mut_occupant(&session)?;
         match occupant.update_presence(session.presence.clone()) {
-            Ok(_) | Err(Error::SecondarySession(_)) => (),
+            Ok(_) => (),
             err => err?,
         }
 

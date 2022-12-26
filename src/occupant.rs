@@ -92,12 +92,8 @@ impl Occupant {
 
         for (i, session) in self.sessions.iter().enumerate() {
             if &own_session == session {
-                if i == 0 {
-                    // Primary session
-                    self.sessions[0] = own_session;
-                    return Ok(());
-                }
-                return Err(Error::SecondarySession(own_session));
+                self.sessions[i] = own_session;
+                return Ok(());
             }
         }
 
@@ -130,9 +126,7 @@ impl Occupant {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests::templates::{
-        LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART, ROOM1_BARE,
-    };
+    use crate::tests::templates::{LOUISE_FULL1, LOUISE_FULL2, LOUISE_ROOM1_PART};
     use xmpp_parsers::{
         muc::{
             user::{Affiliation, Item as MucItem, Role},
@@ -191,16 +185,11 @@ mod tests {
         .unwrap();
 
         match occupant.update_presence(presence2.clone()) {
-            Err(Error::SecondarySession(session)) if session.real() == &*LOUISE_FULL2 => (),
-            err => panic!(
-                "Should return Error::SecondarySession(Session {{ {:?} }}), returned: {:?}",
-                *LOUISE_FULL2, err,
-            ),
+            Ok(()) => (),
+            err => panic!("Error: {:?}", err),
         }
-        assert_eq!(
-            occupant.sessions[1],
-            Session::try_from(presence2.clone()).unwrap()
-        );
+
+        assert_eq!(occupant.sessions[1].presence, presence2);
 
         let presence_leave_louise2 = PresenceFull::try_from(
             Presence::new(PresenceType::Unavailable)
@@ -213,7 +202,7 @@ mod tests {
         match occupant.update_presence(presence2) {
             Err(Error::NonexistantSession(session)) if session.real() == &*LOUISE_FULL2 => (),
             err => panic!(
-                "Should return Error::SecondarySession(Session {{ {:?} }}), returned: {:?}",
+                "Should return Error::NonexistantSession(Session {{ {:?} }}), returned: {:?}",
                 *LOUISE_FULL2, err,
             ),
         }
