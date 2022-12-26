@@ -16,7 +16,7 @@
 use crate::error::Error;
 use crate::presence::PresenceFull;
 
-use xmpp_parsers::{presence::Presence, FullJid, Jid};
+use xmpp_parsers::{presence::Presence, Element, FullJid, Jid};
 
 pub type Nick = String;
 
@@ -28,7 +28,16 @@ pub struct Session {
 
 impl Session {
     /// Ensure presence doesn't contain payloads that would impersonate us
-    fn filter_presence(presence: PresenceFull) -> PresenceFull {
+    fn filter_presence(mut presence: PresenceFull) -> PresenceFull {
+        presence.payloads.retain(|payload| {
+            // TODO: Add a ::is_a method in xmpp-parsers which takes a ref to avoid having to
+            // clone, and use this instead.
+            // TODO: Finish this list
+            !(Element::is(payload, "x", "http://jabber.org/protocol/muc")
+                || Element::is(payload, "x", "http://jabber.org/protocol/muc#user")
+                || Element::is(payload, "x", "http://jabber.org/protocol/muc#owner")
+                || Element::is(payload, "occupant-id", "urn:xmpp:occupant-id:0"))
+        });
         presence
     }
 
@@ -70,5 +79,52 @@ impl TryFrom<Presence> for Session {
         Ok(Session {
             presence: Session::filter_presence(presence),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::templates::{LOUISE_FULL1, LOUISE_ROOM1_PART};
+    use chrono::{FixedOffset, Utc};
+    use xmpp_parsers::{
+        date::DateTime,
+        idle::Idle,
+        muc::{Muc, MucUser},
+        presence::{Presence, Type as PresenceType},
+        Jid,
+    };
+
+    #[test]
+    fn filter_presence() {
+        let idle = Idle {
+            since: DateTime(Utc::now().with_timezone(&FixedOffset::east_opt(0).unwrap())),
+        };
+
+        let presence = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(Jid::Full(LOUISE_FULL1.clone()))
+                .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
+                .with_payloads(vec![
+                    Muc::new().into(),
+                    MucUser {
+                        status: vec![],
+                        items: vec![],
+                    }
+                    .into(),
+                    idle.clone().into(),
+                ]),
+        )
+        .unwrap();
+
+        let result = PresenceFull::try_from(
+            Presence::new(PresenceType::None)
+                .with_from(Jid::Full(LOUISE_FULL1.clone()))
+                .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
+                .with_payloads(vec![idle.into()]),
+        )
+        .unwrap();
+
+        assert_eq!(Session::filter_presence(presence), result);
     }
 }

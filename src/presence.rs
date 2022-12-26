@@ -15,7 +15,7 @@
 
 use crate::error::Error;
 use std::convert::TryFrom;
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 use xmpp_parsers::{presence::Presence, Jid};
 
 /// Presence that has a FullJid as destination (to).
@@ -42,5 +42,11 @@ impl Deref for PresenceFull {
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+impl DerefMut for PresenceFull {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
     }
 }

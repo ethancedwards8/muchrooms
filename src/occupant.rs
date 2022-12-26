@@ -174,7 +174,7 @@ mod tests {
             err => panic!("Err: {:?}", err),
         }
 
-        assert_eq!(occupant.sessions[0].presence, presence1);
+        assert_eq!(occupant.sessions[0].presence.show, Some(PresenceShow::Away));
 
         let presence2 = PresenceFull::try_from(
             Presence::new(PresenceType::None)
@@ -189,7 +189,7 @@ mod tests {
             err => panic!("Error: {:?}", err),
         }
 
-        assert_eq!(occupant.sessions[1].presence, presence2);
+        assert_eq!(occupant.sessions[1].presence.show, Some(PresenceShow::Xa));
 
         let presence_leave_louise2 = PresenceFull::try_from(
             Presence::new(PresenceType::Unavailable)
