@@ -22,6 +22,7 @@ mod component;
 mod error;
 mod handlers;
 mod occupant;
+mod presence;
 mod room;
 mod session;
 
