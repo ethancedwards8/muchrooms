@@ -54,6 +54,15 @@ impl Session {
             _ => unreachable!(),
         }
     }
+
+    pub fn fill_presence(&self, presence: &mut Presence) {
+        presence.priority = self.presence.priority;
+        presence.show = self.presence.show.clone();
+        presence.statuses = self.presence.statuses.clone();
+        for elem in self.presence.payloads.clone().into_iter() {
+            presence.payloads.push(elem);
+        }
+    }
 }
 
 impl PartialEq for Session {

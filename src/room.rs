@@ -94,7 +94,7 @@ impl Room {
         .into()]);
 
         // New participant to all other sessions
-        let presence_to_old = Presence::new(if leave {
+        let mut presence_to_old = Presence::new(if leave {
             PresenceType::Unavailable
         } else {
             PresenceType::None
@@ -108,6 +108,9 @@ impl Room {
             )],
         }
         .into()]);
+
+        // Populate presence with newly received payloads
+        own_session.fill_presence(&mut presence_to_old);
 
         for (_, other) in self.occupants.iter() {
             // Skip sending to all our sessions, we do it later.
