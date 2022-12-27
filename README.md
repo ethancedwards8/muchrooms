@@ -1,8 +1,11 @@
-# MUC Component
+# Muchrooms
 
-This is a MUC component implementation in Rust. The primary goal was to be
-able to write a gaming chat room for the Hanabi game, but I may also just want
-to implement parts of standard MUC.
+This is a MUC component implementation in Rust.
+
+The primary goal was to be able to write gaming chat rooms for the online
+(board) games, but it is growing into a more complete implementation.
+
+The name is pronounced “mushrooms”.
 
 ## License
 

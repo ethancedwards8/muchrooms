@@ -1,10 +1,10 @@
 [package]
-name = "hanabi-muc"
+name = "muchrooms"
 authors = ["Maxime “pep” Buquet <pep@bouah.net>"]
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-description = "MUC implementation allowing participants to play the Hanabi game."
+description = "MUC component implementation."
 
 [dependencies]
 async-trait = "^0.1"
