@@ -787,11 +787,9 @@ mod tests {
                 .with_to(ROSA_FULL1.clone())
                 .with_payloads(vec![MucUser {
                     status: vec![MucStatus::SelfPresence],
-                    items: vec![{
-                        let mut item = MucItem::new(Affiliation::Owner, Role::None);
-                        item.jid = Some(ROSA_FULL1.clone());
-                        item
-                    }],
+                    items: vec![
+                        MucItem::new(Affiliation::Owner, Role::None).with_jid(ROSA_FULL1.clone())
+                    ],
                 }
                 .into()]),
         );

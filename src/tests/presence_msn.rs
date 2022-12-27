@@ -55,11 +55,8 @@ async fn join() {
             .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-                items: vec![{
-                    let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item.jid = Some(LOUISE_FULL1.clone());
-                    item
-                }],
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)
+                    .with_jid(LOUISE_FULL1.clone())],
             }
             .into()]),
     );
@@ -78,14 +75,12 @@ async fn join() {
             .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: Vec::new(),
-                items: {
-                    let item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    let mut item1 = item.clone();
-                    item1.jid = Some(LOUISE_FULL1.clone());
-                    let mut item2 = item.clone();
-                    item2.jid = Some(LOUISE_FULL2.clone());
-                    vec![item1, item2]
-                },
+                items: vec![
+                    MucItem::new(Affiliation::Owner, Role::Moderator)
+                        .with_jid(LOUISE_FULL1.clone()),
+                    MucItem::new(Affiliation::Owner, Role::Moderator)
+                        .with_jid(LOUISE_FULL2.clone()),
+                ],
             }
             .into()]),
     );
@@ -97,14 +92,12 @@ async fn join() {
             .with_to(Jid::Full(LOUISE_FULL2.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-                items: {
-                    let item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    let mut item1 = item.clone();
-                    item1.jid = Some(LOUISE_FULL1.clone());
-                    let mut item2 = item.clone();
-                    item2.jid = Some(LOUISE_FULL2.clone());
-                    vec![item1, item2]
-                },
+                items: vec![
+                    MucItem::new(Affiliation::Owner, Role::Moderator)
+                        .with_jid(LOUISE_FULL1.clone()),
+                    MucItem::new(Affiliation::Owner, Role::Moderator)
+                        .with_jid(LOUISE_FULL2.clone()),
+                ],
             }
             .into()]),
     );
@@ -167,13 +160,11 @@ async fn leave() {
             .with_to(Jid::Full(LOUISE_FULL2.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence],
-                items: {
-                    let mut item1 = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item1.jid = Some(LOUISE_FULL1.clone());
-                    let mut item2 = MucItem::new(Affiliation::Owner, Role::None);
-                    item2.jid = Some(LOUISE_FULL2.clone());
-                    vec![item1, item2]
-                },
+                items: vec![
+                    MucItem::new(Affiliation::Owner, Role::Moderator)
+                        .with_jid(LOUISE_FULL1.clone()),
+                    MucItem::new(Affiliation::Owner, Role::None).with_jid(LOUISE_FULL2.clone()),
+                ],
             }
             .into()]),
     );
@@ -185,13 +176,11 @@ async fn leave() {
             .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![],
-                items: {
-                    let mut item1 = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item1.jid = Some(LOUISE_FULL1.clone());
-                    let mut item2 = MucItem::new(Affiliation::Owner, Role::None);
-                    item2.jid = Some(LOUISE_FULL2.clone());
-                    vec![item1, item2]
-                },
+                items: vec![
+                    MucItem::new(Affiliation::Owner, Role::Moderator)
+                        .with_jid(LOUISE_FULL1.clone()),
+                    MucItem::new(Affiliation::Owner, Role::None).with_jid(LOUISE_FULL2.clone()),
+                ],
             }
             .into()]),
     );

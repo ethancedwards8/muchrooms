@@ -29,7 +29,7 @@ use xmpp_parsers::{
     delay::Delay,
     message::{Message, MessageType, Subject as MessageSubject},
     muc::{
-        user::{Affiliation, Item as MucItem, Reason, Role, Status as MucStatus},
+        user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
         Muc, MucUser,
     },
     presence::{Presence, Show as PresenceShow, Type as PresenceType},
@@ -59,11 +59,8 @@ async fn join_empty_room() {
             .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-                items: vec![{
-                    let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item.jid = Some(LOUISE_FULL1.clone());
-                    item
-                }],
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)
+                    .with_jid(LOUISE_FULL1.clone())],
             }
             .into()]),
     );
@@ -220,11 +217,8 @@ async fn join_existing_room() {
             .with_to(Jid::Full(SUGAKO_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-                items: vec![{
-                    let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item.jid = Some(SUGAKO_FULL1.clone());
-                    item
-                }],
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)
+                    .with_jid(SUGAKO_FULL1.clone())],
             }
             .into()]),
     );
@@ -336,11 +330,8 @@ async fn resync() {
             .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-                items: vec![{
-                    let mut item = MucItem::new(Affiliation::Owner, Role::Moderator);
-                    item.jid = Some(LOUISE_FULL1.clone());
-                    item
-                }],
+                items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)
+                    .with_jid(LOUISE_FULL1.clone())],
             }
             .into()]),
     );
@@ -401,11 +392,9 @@ async fn leave_last_participant() {
             .with_to(Jid::Full(LOUISE_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence],
-                items: vec![{
-                    let mut item = MucItem::new(Affiliation::Owner, Role::None);
-                    item.jid = Some(LOUISE_FULL1.clone());
-                    item
-                }],
+                items: vec![
+                    MucItem::new(Affiliation::Owner, Role::None).with_jid(LOUISE_FULL1.clone())
+                ],
             }
             .into()]),
     );
@@ -486,11 +475,9 @@ async fn leave_room_not_last() {
             .with_to(Jid::Full(SUGAKO_FULL1.clone()))
             .with_payloads(vec![MucUser {
                 status: vec![MucStatus::SelfPresence],
-                items: vec![{
-                    let mut item = MucItem::new(Affiliation::Owner, Role::None);
-                    item.jid = Some(SUGAKO_FULL1.clone());
-                    item
-                }],
+                items: vec![
+                    MucItem::new(Affiliation::Owner, Role::None).with_jid(SUGAKO_FULL1.clone())
+                ],
             }
             .into()]),
     );
@@ -566,9 +553,8 @@ async fn update_not_joined() {
                     MucStatus::ServiceErrorKick,
                 ],
                 items: {
-                    let mut item = MucItem::new(Affiliation::None, Role::None);
-                    item.reason = Some(Reason(String::from("You are not in the room.")));
-                    vec![item]
+                    vec![MucItem::new(Affiliation::None, Role::None)
+                        .with_reason("You are not in the room.")]
                 },
             }
             .into()]),

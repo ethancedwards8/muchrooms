@@ -24,7 +24,7 @@ use std::ops::ControlFlow;
 use log::debug;
 use xmpp_parsers::{
     muc::{
-        user::{Affiliation, Item as MucItem, Reason, Role, Status as MucStatus},
+        user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
         Muc, MucUser,
     },
     presence::{Presence, Type as PresenceType},
@@ -116,10 +116,8 @@ async fn handle_presence_full_available<C: ComponentTrait>(
                                 MucStatus::ServiceErrorKick,
                             ],
                             items: {
-                                let mut item = MucItem::new(Affiliation::None, Role::None);
-                                item.reason =
-                                    Some(Reason(String::from("You are not in the room.")));
-                                vec![item]
+                                vec![MucItem::new(Affiliation::None, Role::None)
+                                    .with_reason("You are not in the room.")]
                             },
                         }
                         .into()]);
