@@ -15,5 +15,6 @@
 
 mod iq;
 mod presence;
+mod presence_msn;
 #[allow(dead_code)]
 pub mod templates;
