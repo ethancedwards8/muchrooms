@@ -136,7 +136,7 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn test_occupant_update_presence() {
+    async fn occupant_update_presence() {
         let presence_louise1 = PresenceFull::try_from(
             Presence::new(PresenceType::None)
                 .with_from(LOUISE_FULL1.clone())

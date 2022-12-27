@@ -38,7 +38,7 @@ use xmpp_parsers::{
 };
 
 #[tokio::test]
-async fn test_join_presence_empty_room() {
+async fn join_empty_room() {
     // <x xmlns='http://jabber.org/protocol/muc'/>
     let join: Element = Presence::new(PresenceType::None)
         .with_from(Jid::Full(LOUISE_FULL1.clone()))
@@ -112,7 +112,7 @@ async fn test_join_presence_empty_room() {
 }
 
 #[tokio::test]
-async fn test_join_presence_nick_already_assigned() {
+async fn join_nick_already_assigned() {
     // <x xmlns='http://jabber.org/protocol/muc'/>
     let join1: Element = Presence::new(PresenceType::None)
         .with_from(Jid::Full(LOUISE_FULL1.clone()))
@@ -162,7 +162,7 @@ async fn test_join_presence_nick_already_assigned() {
 }
 
 #[tokio::test]
-async fn test_join_presence_existing_room() {
+async fn join_existing_room() {
     let join1: Element = Presence::new(PresenceType::None)
         .with_from(Jid::Full(LOUISE_FULL1.clone()))
         .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
@@ -270,7 +270,7 @@ async fn test_join_presence_existing_room() {
 }
 
 #[tokio::test]
-async fn test_presence_resync() {
+async fn resync() {
     let join1: Element = Presence::new(PresenceType::None)
         .with_from(Jid::Full(LOUISE_FULL1.clone()))
         .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
@@ -354,7 +354,7 @@ async fn test_presence_resync() {
 }
 
 #[tokio::test]
-async fn test_leave_non_existing_room() {
+async fn leave_non_existing_room() {
     let leave1: Element = Presence::new(PresenceType::Unavailable)
         .with_from(Jid::Full(LOUISE_FULL1.clone()))
         .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
@@ -368,7 +368,7 @@ async fn test_leave_non_existing_room() {
 }
 
 #[tokio::test]
-async fn test_leave_last_participant() {
+async fn leave_last_participant() {
     let join1: Element = Presence::new(PresenceType::None)
         .with_from(Jid::Full(LOUISE_FULL1.clone()))
         .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
@@ -416,7 +416,7 @@ async fn test_leave_last_participant() {
 }
 
 #[tokio::test]
-async fn test_leave_room_not_last() {
+async fn leave_room_not_last() {
     let join1: Element = Presence::new(PresenceType::None)
         .with_from(Jid::Full(LOUISE_FULL1.clone()))
         .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
@@ -504,7 +504,7 @@ async fn test_leave_room_not_last() {
 }
 
 #[tokio::test]
-async fn test_presence_update_joined() {
+async fn update_joined() {
     let mut rooms: HashMap<BareJid, Room> = HashMap::new();
     rooms.insert(
         ROOM1_BARE.clone(),
@@ -542,7 +542,7 @@ async fn test_presence_update_joined() {
 }
 
 #[tokio::test]
-async fn test_presence_update_not_joined() {
+async fn update_not_joined() {
     // https://xmpp.org/extensions/xep-0045.html#example-43
     // GC1 join presence
 

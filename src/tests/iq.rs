@@ -31,7 +31,7 @@ use xmpp_parsers::{
 };
 
 #[tokio::test]
-async fn test_iq_unimplemented() {
+async fn unimplemented() {
     let disco: Element = Iq {
         from: Some(Jid::Full(LOUISE_FULL1.clone())),
         to: Some(Jid::Bare(COMPONENT_JID.clone())),
@@ -61,7 +61,7 @@ async fn test_iq_unimplemented() {
 }
 
 #[tokio::test]
-async fn test_self_ping_answer() {
+async fn self_ping_answer() {
     let join: Element = Presence::new(PresenceType::None)
         .with_from(Jid::Full(LOUISE_FULL1.clone()))
         .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
@@ -117,7 +117,7 @@ async fn test_self_ping_answer() {
 }
 
 #[tokio::test]
-async fn test_self_ping_participant_non_existing() {
+async fn self_ping_participant_non_existing() {
     let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
     let roomjid = COMPONENT_JID.clone().with_node("room");
     let participant1 = roomjid.clone().with_resource("nick1");
@@ -152,7 +152,7 @@ async fn test_self_ping_participant_non_existing() {
 }
 
 #[tokio::test]
-async fn test_ping_room() {
+async fn ping_room() {
     let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
     let roomjid = COMPONENT_JID.clone().with_node("room");
 

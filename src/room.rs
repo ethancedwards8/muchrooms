@@ -420,7 +420,7 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn test_broadcast_presence_resync() {
+    async fn broadcast_presence_resync() {
         let roomjid = BareJid::from_str("room@muc").unwrap();
         let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
         let participant1 = roomjid.clone().with_resource(String::from("nick1"));
@@ -518,7 +518,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_broadcast_presence_update() {
+    async fn broadcast_presence_update() {
         let roomjid = BareJid::from_str("room@muc").unwrap();
         let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
         let participant1 = roomjid.clone().with_resource(String::from("nick1"));
@@ -599,7 +599,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_broadcast_presence_join() {
+    async fn broadcast_presence_join() {
         let roomjid = BareJid::from_str("room@muc").unwrap();
         let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
         let participant1 = roomjid.clone().with_resource(String::from("nick1"));
@@ -719,7 +719,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_broadcast_presence_leave() {
+    async fn broadcast_presence_leave() {
         let presence_louise = PresenceFull::try_from(
             Presence::new(PresenceType::None)
                 .with_from(LOUISE_FULL1.clone())
