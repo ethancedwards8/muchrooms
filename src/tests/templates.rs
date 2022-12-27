@@ -106,27 +106,29 @@ pub fn two_participant_room(roomjid: BareJid) -> Room {
 
 // TODO: Fix this. Add yet another layer of struct that doesn't send stanzas so we don't need to
 // duplicate Room code in here without all the safeguards?
-pub async fn new_room<N: Into<Nick>>(roomjid: BareJid, sessions: Vec<(FullJid, N)>) -> Room {
+pub async fn new_room<N: Into<Nick>>(roomjid: BareJid, occupants: Vec<(N, Vec<FullJid>)>) -> Room {
     let mut room = Room::new(roomjid.clone());
-    for (session, nick) in sessions {
+    for (nick, occupant) in occupants {
         let nick: Nick = nick.into();
-
         let participant = roomjid.clone().with_resource(nick.clone());
-        let presence = PresenceFull::try_from(
-            Presence::new(PresenceType::None)
-                .with_to(participant)
-                .with_from(session),
-        )
-        .unwrap();
 
-        match room.occupants.get_mut(&nick) {
-            Some(occupant) => occupant.add_session(presence).unwrap(),
-            None => {
-                let _ = room
-                    .occupants
-                    .insert(nick.clone(), Occupant::new(presence).unwrap());
-            }
-        };
+        for session in occupant {
+            let presence = PresenceFull::try_from(
+                Presence::new(PresenceType::None)
+                    .with_to(participant.clone())
+                    .with_from(session),
+            )
+            .unwrap();
+
+            match room.occupants.get_mut(&nick) {
+                Some(occupant) => occupant.add_session(presence).unwrap(),
+                None => {
+                    let _ = room
+                        .occupants
+                        .insert(nick.clone(), Occupant::new(presence).unwrap());
+                }
+            };
+        }
     }
     room
 }

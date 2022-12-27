@@ -511,8 +511,8 @@ async fn update_joined() {
         new_room(
             ROOM1_BARE.clone(),
             vec![
-                (SUGAKO_FULL1.clone(), SUGAKO_NICK),
-                (PETER_FULL1.clone(), PETER_NICK),
+                (SUGAKO_NICK, vec![SUGAKO_FULL1.clone()]),
+                (PETER_NICK, vec![PETER_FULL1.clone()]),
             ],
         )
         .await,

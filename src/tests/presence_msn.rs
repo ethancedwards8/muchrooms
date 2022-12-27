@@ -150,9 +150,11 @@ async fn leave() {
         new_room(
             ROOM1_BARE.clone(),
             vec![
-                (LOUISE_FULL1.clone(), LOUISE_NICK),
-                (SUGAKO_FULL1.clone(), SUGAKO_NICK),
-                (LOUISE_FULL2.clone(), LOUISE_NICK),
+                (
+                    LOUISE_NICK,
+                    vec![LOUISE_FULL1.clone(), LOUISE_FULL2.clone()],
+                ),
+                (SUGAKO_NICK, vec![SUGAKO_FULL1.clone()]),
             ],
         )
         .await,
