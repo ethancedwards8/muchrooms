@@ -94,7 +94,7 @@ async fn handle_presence_full_available<C: ComponentTrait>(
                             ErrorType::Cancel,
                             DefinedCondition::Conflict,
                             "en",
-                            format!("Nickname conflict: {}", nick),
+                            format!("Nickname conflict: {nick}"),
                         )
                         .into()]);
                     component.send_stanza(error).await?;

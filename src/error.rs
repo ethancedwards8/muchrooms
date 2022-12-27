@@ -52,17 +52,17 @@ impl StdError for Error {}
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::MismatchJids(jid1, jid2) => write!(f, "Mismatch Jids: {}, {}", jid1, jid2),
-            Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {}", err),
-            Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {:?}", err),
-            Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {:?}", err),
-            Error::ParticipantNotFound(err) => write!(f, "Participant not found: {}", err),
+            Error::MismatchJids(jid1, jid2) => write!(f, "Mismatch Jids: {jid1}, {jid2}"),
+            Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {err}"),
+            Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {err:?}"),
+            Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {err:?}"),
+            Error::ParticipantNotFound(err) => write!(f, "Participant not found: {err}"),
             Error::InvalidOriginJid => write!(f, "Invalid origin JID"),
             Error::InvalidDestinationJid => write!(f, "Invalid destination JID"),
-            Error::UnhandledIq(err) => write!(f, "Unhandled Iq: {:?}", err),
-            Error::Jid(err) => write!(f, "Jid Parse error: {}", err),
-            Error::Xmpp(err) => write!(f, "XMPP error: {}", err),
-            Error::Parser(err) => write!(f, "Parser error: {}", err),
+            Error::UnhandledIq(err) => write!(f, "Unhandled Iq: {err:?}"),
+            Error::Jid(err) => write!(f, "Jid Parse error: {err}"),
+            Error::Xmpp(err) => write!(f, "XMPP error: {err}"),
+            Error::Parser(err) => write!(f, "Parser error: {err}"),
         }
     }
 }

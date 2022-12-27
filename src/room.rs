@@ -286,7 +286,7 @@ impl Room {
             Some(BroadcastPresence::Resync) => {
                 self.broadcast_presence(
                     component,
-                    &occupant,
+                    occupant,
                     new_session.presence,
                     BroadcastPresence::Resync,
                 )
@@ -297,7 +297,7 @@ impl Room {
 
                 self.broadcast_presence(
                     component,
-                    &occupant,
+                    occupant,
                     new_session.presence.clone(),
                     BroadcastPresence::Join,
                 )
@@ -327,7 +327,7 @@ impl Room {
         let occupant = self.get_occupant(&session)?;
         self.broadcast_presence(
             component,
-            &occupant,
+            occupant,
             session.presence,
             BroadcastPresence::Update,
         )

@@ -39,7 +39,7 @@ impl Occupant {
         Ok(Occupant {
             real: BareJid::from(session.real().clone()),
             nick: participant.resource.clone(),
-            participant: participant,
+            participant,
             sessions: vec![session],
         })
     }
