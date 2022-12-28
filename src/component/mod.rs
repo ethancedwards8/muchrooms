@@ -26,7 +26,7 @@ use xmpp_parsers::Element;
 // Testable interface
 #[async_trait]
 pub trait ComponentTrait: Stream<Item = Element> + Unpin {
-    async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error>;
+	async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error>;
 }
 
 #[cfg(test)]

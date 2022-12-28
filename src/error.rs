@@ -23,64 +23,64 @@ use xmpp_parsers::{Error as ParserError, Jid, JidParseError};
 
 #[derive(Debug)]
 pub enum Error {
-    /// Raised when editing an occupant with a non-matching session JID.
-    MismatchJids(Jid, Jid),
-    /// Raised when a new occupant tries to use a nickname already assigned in the room.
-    NickAlreadyAssigned(String),
-    /// Raised when editing or fetching an occupant with a session that isn't associated with the
-    /// occupant.
-    NonexistantSession(Session),
-    SessionAlreadyExists(Session),
-    /// Raised when fetching an occupant with a nickname that isn't assigned in the room.
-    ParticipantNotFound(String),
-    /// The origin (from) JID isn't of the expected for (bare or full)
-    InvalidOriginJid,
-    /// The destination (to) JID isn't of the expected for (bare or full)
-    InvalidDestinationJid,
-    /// Unhandled Iq with error description
-    UnhandledIq(String),
-    /// Jid Parse errors
-    Jid(Box<JidParseError>),
-    /// TokioXMPP errors
-    Xmpp(Box<TokioXMPPError>),
-    /// Parser errors
-    Parser(Box<ParserError>),
+	/// Raised when editing an occupant with a non-matching session JID.
+	MismatchJids(Jid, Jid),
+	/// Raised when a new occupant tries to use a nickname already assigned in the room.
+	NickAlreadyAssigned(String),
+	/// Raised when editing or fetching an occupant with a session that isn't associated with the
+	/// occupant.
+	NonexistantSession(Session),
+	SessionAlreadyExists(Session),
+	/// Raised when fetching an occupant with a nickname that isn't assigned in the room.
+	ParticipantNotFound(String),
+	/// The origin (from) JID isn't of the expected for (bare or full)
+	InvalidOriginJid,
+	/// The destination (to) JID isn't of the expected for (bare or full)
+	InvalidDestinationJid,
+	/// Unhandled Iq with error description
+	UnhandledIq(String),
+	/// Jid Parse errors
+	Jid(Box<JidParseError>),
+	/// TokioXMPP errors
+	Xmpp(Box<TokioXMPPError>),
+	/// Parser errors
+	Parser(Box<ParserError>),
 }
 
 impl StdError for Error {}
 
 impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::MismatchJids(jid1, jid2) => write!(f, "Mismatch Jids: {jid1}, {jid2}"),
-            Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {err}"),
-            Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {err:?}"),
-            Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {err:?}"),
-            Error::ParticipantNotFound(err) => write!(f, "Participant not found: {err}"),
-            Error::InvalidOriginJid => write!(f, "Invalid origin JID"),
-            Error::InvalidDestinationJid => write!(f, "Invalid destination JID"),
-            Error::UnhandledIq(err) => write!(f, "Unhandled Iq: {err:?}"),
-            Error::Jid(err) => write!(f, "Jid Parse error: {err}"),
-            Error::Xmpp(err) => write!(f, "XMPP error: {err}"),
-            Error::Parser(err) => write!(f, "Parser error: {err}"),
-        }
-    }
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match self {
+			Error::MismatchJids(jid1, jid2) => write!(f, "Mismatch Jids: {jid1}, {jid2}"),
+			Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {err}"),
+			Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {err:?}"),
+			Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {err:?}"),
+			Error::ParticipantNotFound(err) => write!(f, "Participant not found: {err}"),
+			Error::InvalidOriginJid => write!(f, "Invalid origin JID"),
+			Error::InvalidDestinationJid => write!(f, "Invalid destination JID"),
+			Error::UnhandledIq(err) => write!(f, "Unhandled Iq: {err:?}"),
+			Error::Jid(err) => write!(f, "Jid Parse error: {err}"),
+			Error::Xmpp(err) => write!(f, "XMPP error: {err}"),
+			Error::Parser(err) => write!(f, "Parser error: {err}"),
+		}
+	}
 }
 
 impl From<JidParseError> for Error {
-    fn from(err: JidParseError) -> Error {
-        Error::Jid(Box::new(err))
-    }
+	fn from(err: JidParseError) -> Error {
+		Error::Jid(Box::new(err))
+	}
 }
 
 impl From<TokioXMPPError> for Error {
-    fn from(err: TokioXMPPError) -> Error {
-        Error::Xmpp(Box::new(err))
-    }
+	fn from(err: TokioXMPPError) -> Error {
+		Error::Xmpp(Box::new(err))
+	}
 }
 
 impl From<ParserError> for Error {
-    fn from(err: ParserError) -> Error {
-        Error::Parser(Box::new(err))
-    }
+	fn from(err: ParserError) -> Error {
+		Error::Parser(Box::new(err))
+	}
 }

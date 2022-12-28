@@ -43,25 +43,25 @@ use xmpp_parsers::BareJid;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
-    let args: Vec<String> = args().collect();
-    if args.len() != 3 {
-        println!("Usage: {} <jid> <password>", args[0]);
-        exit(1);
-    }
+	let args: Vec<String> = args().collect();
+	if args.len() != 3 {
+		println!("Usage: {} <jid> <password>", args[0]);
+		exit(1);
+	}
 
-    let jid = &args[1];
-    let passwd = &args[2];
-    let server = "::1";
-    let port = 5347u16;
+	let jid = &args[1];
+	let passwd = &args[2];
+	let server = "::1";
+	let port = 5347u16;
 
-    env_logger::init();
+	env_logger::init();
 
-    let mut component = Component::new(jid, passwd, server, port).await.unwrap();
-    info!("Online as {}!", component.jid);
+	let mut component = Component::new(jid, passwd, server, port).await.unwrap();
+	info!("Online as {}!", component.jid);
 
-    let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+	let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-    handle_stanza(&mut component, &mut rooms).await?;
+	handle_stanza(&mut component, &mut rooms).await?;
 
-    Ok(())
+	Ok(())
 }

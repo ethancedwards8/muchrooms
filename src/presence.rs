@@ -23,30 +23,30 @@ use xmpp_parsers::{presence::Presence, Jid};
 pub struct PresenceFull(Presence);
 
 impl TryFrom<Presence> for PresenceFull {
-    type Error = Error;
+	type Error = Error;
 
-    fn try_from(presence: Presence) -> Result<Self, Self::Error> {
-        match (&presence.from, &presence.to) {
-            (Some(Jid::Full(_)), Some(Jid::Full(_))) => (),
-            (Some(Jid::Full(_)), _) => return Err(Error::InvalidDestinationJid),
-            (_, Some(Jid::Full(_))) => return Err(Error::InvalidOriginJid),
-            _ => return Err(Error::InvalidOriginJid),
-        }
+	fn try_from(presence: Presence) -> Result<Self, Self::Error> {
+		match (&presence.from, &presence.to) {
+			(Some(Jid::Full(_)), Some(Jid::Full(_))) => (),
+			(Some(Jid::Full(_)), _) => return Err(Error::InvalidDestinationJid),
+			(_, Some(Jid::Full(_))) => return Err(Error::InvalidOriginJid),
+			_ => return Err(Error::InvalidOriginJid),
+		}
 
-        Ok(Self(presence))
-    }
+		Ok(Self(presence))
+	}
 }
 
 impl Deref for PresenceFull {
-    type Target = Presence;
+	type Target = Presence;
 
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
+	fn deref(&self) -> &Self::Target {
+		&self.0
+	}
 }
 
 impl DerefMut for PresenceFull {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
+	fn deref_mut(&mut self) -> &mut Self::Target {
+		&mut self.0
+	}
 }

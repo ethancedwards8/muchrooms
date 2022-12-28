@@ -30,51 +30,51 @@ use xmpp_parsers::Element;
 pub struct Component(TokioXMPPComponent);
 
 impl Stream for Component {
-    type Item = Element;
+	type Item = Element;
 
-    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context) -> Poll<Option<Self::Item>> {
-        Pin::new(&mut self.0).poll_next(cx)
-    }
+	fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context) -> Poll<Option<Self::Item>> {
+		Pin::new(&mut self.0).poll_next(cx)
+	}
 }
 
 #[async_trait]
 impl ComponentTrait for Component {
-    async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
-        let el: Element = el.into();
-        debug!("SEND: {}", String::from(&el));
-        self.0.send_stanza(el).await?;
-        Ok(())
-    }
+	async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
+		let el: Element = el.into();
+		debug!("SEND: {}", String::from(&el));
+		self.0.send_stanza(el).await?;
+		Ok(())
+	}
 }
 
 #[async_trait]
 impl ComponentTrait for &mut Component {
-    async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
-        let el: Element = el.into();
-        debug!("SEND: {}", String::from(&el));
-        self.0.send_stanza(el).await?;
-        Ok(())
-    }
+	async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
+		let el: Element = el.into();
+		debug!("SEND: {}", String::from(&el));
+		self.0.send_stanza(el).await?;
+		Ok(())
+	}
 }
 
 impl Deref for Component {
-    type Target = TokioXMPPComponent;
+	type Target = TokioXMPPComponent;
 
-    fn deref(&self) -> &TokioXMPPComponent {
-        &self.0
-    }
+	fn deref(&self) -> &TokioXMPPComponent {
+		&self.0
+	}
 }
 
 impl DerefMut for Component {
-    fn deref_mut(&mut self) -> &mut TokioXMPPComponent {
-        &mut self.0
-    }
+	fn deref_mut(&mut self) -> &mut TokioXMPPComponent {
+		&mut self.0
+	}
 }
 
 impl Component {
-    pub async fn new(jid: &str, password: &str, server: &str, port: u16) -> Result<Self, Error> {
-        Ok(Component(
-            TokioXMPPComponent::new(jid, password, server, port).await?,
-        ))
-    }
+	pub async fn new(jid: &str, password: &str, server: &str, port: u16) -> Result<Self, Error> {
+		Ok(Component(
+			TokioXMPPComponent::new(jid, password, server, port).await?,
+		))
+	}
 }

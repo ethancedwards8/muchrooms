@@ -23,120 +23,120 @@ pub type Nick = String;
 /// An occupant session
 #[derive(Debug, Clone)]
 pub struct Session {
-    pub presence: PresenceFull,
+	pub presence: PresenceFull,
 }
 
 impl Session {
-    /// Ensure presence doesn't contain payloads that would impersonate us
-    fn filter_presence(mut presence: PresenceFull) -> PresenceFull {
-        presence.payloads.retain(|payload| {
-            // TODO: Add a ::is_a method in xmpp-parsers which takes a ref to avoid having to
-            // clone, and use this instead.
-            // TODO: This method will require knowledge of the domain it's been attributed to be
-            // able to strip payloads which use it (e.g., delay, stanza-id).
-            // TODO: Finish this list
-            !(Element::is(payload, "x", "http://jabber.org/protocol/muc")
-                || Element::is(payload, "x", "http://jabber.org/protocol/muc#user")
-                || Element::is(payload, "x", "http://jabber.org/protocol/muc#admin")
-                || Element::is(payload, "x", "http://jabber.org/protocol/muc#owner")
-                || Element::is(payload, "occupant-id", "urn:xmpp:occupant-id:0"))
-        });
-        presence
-    }
+	/// Ensure presence doesn't contain payloads that would impersonate us
+	fn filter_presence(mut presence: PresenceFull) -> PresenceFull {
+		presence.payloads.retain(|payload| {
+			// TODO: Add a ::is_a method in xmpp-parsers which takes a ref to avoid having to
+			// clone, and use this instead.
+			// TODO: This method will require knowledge of the domain it's been attributed to be
+			// able to strip payloads which use it (e.g., delay, stanza-id).
+			// TODO: Finish this list
+			!(Element::is(payload, "x", "http://jabber.org/protocol/muc")
+				|| Element::is(payload, "x", "http://jabber.org/protocol/muc#user")
+				|| Element::is(payload, "x", "http://jabber.org/protocol/muc#admin")
+				|| Element::is(payload, "x", "http://jabber.org/protocol/muc#owner")
+				|| Element::is(payload, "occupant-id", "urn:xmpp:occupant-id:0"))
+		});
+		presence
+	}
 
-    pub fn real(&self) -> &FullJid {
-        match &self.presence.from {
-            Some(Jid::Full(full)) => full,
-            _ => unreachable!(),
-        }
-    }
+	pub fn real(&self) -> &FullJid {
+		match &self.presence.from {
+			Some(Jid::Full(full)) => full,
+			_ => unreachable!(),
+		}
+	}
 
-    pub fn participant(&self) -> &FullJid {
-        match &self.presence.to {
-            Some(Jid::Full(full)) => full,
-            _ => unreachable!(),
-        }
-    }
+	pub fn participant(&self) -> &FullJid {
+		match &self.presence.to {
+			Some(Jid::Full(full)) => full,
+			_ => unreachable!(),
+		}
+	}
 
-    pub fn fill_presence(&self, presence: &mut Presence) {
-        presence.priority = self.presence.priority;
-        presence.show = self.presence.show.clone();
-        presence.statuses = self.presence.statuses.clone();
-        for elem in self.presence.payloads.clone().into_iter() {
-            presence.payloads.push(elem);
-        }
-    }
+	pub fn fill_presence(&self, presence: &mut Presence) {
+		presence.priority = self.presence.priority;
+		presence.show = self.presence.show.clone();
+		presence.statuses = self.presence.statuses.clone();
+		for elem in self.presence.payloads.clone().into_iter() {
+			presence.payloads.push(elem);
+		}
+	}
 }
 
 impl PartialEq for Session {
-    fn eq(&self, other: &Session) -> bool {
-        self.real() == other.real() && self.participant() == other.participant()
-    }
+	fn eq(&self, other: &Session) -> bool {
+		self.real() == other.real() && self.participant() == other.participant()
+	}
 }
 
 impl TryFrom<PresenceFull> for Session {
-    type Error = Error;
+	type Error = Error;
 
-    fn try_from(presence: PresenceFull) -> Result<Session, Error> {
-        let presence = Session::filter_presence(presence);
-        Ok(Session { presence })
-    }
+	fn try_from(presence: PresenceFull) -> Result<Session, Error> {
+		let presence = Session::filter_presence(presence);
+		Ok(Session { presence })
+	}
 }
 
 impl TryFrom<Presence> for Session {
-    type Error = Error;
+	type Error = Error;
 
-    fn try_from(presence: Presence) -> Result<Session, Error> {
-        let presence: PresenceFull = PresenceFull::try_from(presence)?;
-        Ok(Session {
-            presence: Session::filter_presence(presence),
-        })
-    }
+	fn try_from(presence: Presence) -> Result<Session, Error> {
+		let presence: PresenceFull = PresenceFull::try_from(presence)?;
+		Ok(Session {
+			presence: Session::filter_presence(presence),
+		})
+	}
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::tests::templates::{LOUISE_FULL1, LOUISE_ROOM1_PART};
-    use chrono::{FixedOffset, Utc};
-    use xmpp_parsers::{
-        date::DateTime,
-        idle::Idle,
-        muc::{Muc, MucUser},
-        presence::{Presence, Type as PresenceType},
-        Jid,
-    };
+	use super::*;
+	use crate::tests::templates::{LOUISE_FULL1, LOUISE_ROOM1_PART};
+	use chrono::{FixedOffset, Utc};
+	use xmpp_parsers::{
+		date::DateTime,
+		idle::Idle,
+		muc::{Muc, MucUser},
+		presence::{Presence, Type as PresenceType},
+		Jid,
+	};
 
-    #[test]
-    fn filter_presence() {
-        let idle = Idle {
-            since: DateTime(Utc::now().with_timezone(&FixedOffset::east_opt(0).unwrap())),
-        };
+	#[test]
+	fn filter_presence() {
+		let idle = Idle {
+			since: DateTime(Utc::now().with_timezone(&FixedOffset::east_opt(0).unwrap())),
+		};
 
-        let presence = PresenceFull::try_from(
-            Presence::new(PresenceType::None)
-                .with_from(Jid::Full(LOUISE_FULL1.clone()))
-                .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
-                .with_payloads(vec![
-                    Muc::new().into(),
-                    MucUser {
-                        status: vec![],
-                        items: vec![],
-                    }
-                    .into(),
-                    idle.clone().into(),
-                ]),
-        )
-        .unwrap();
+		let presence = PresenceFull::try_from(
+			Presence::new(PresenceType::None)
+				.with_from(Jid::Full(LOUISE_FULL1.clone()))
+				.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
+				.with_payloads(vec![
+					Muc::new().into(),
+					MucUser {
+						status: vec![],
+						items: vec![],
+					}
+					.into(),
+					idle.clone().into(),
+				]),
+		)
+		.unwrap();
 
-        let result = PresenceFull::try_from(
-            Presence::new(PresenceType::None)
-                .with_from(Jid::Full(LOUISE_FULL1.clone()))
-                .with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
-                .with_payloads(vec![idle.into()]),
-        )
-        .unwrap();
+		let result = PresenceFull::try_from(
+			Presence::new(PresenceType::None)
+				.with_from(Jid::Full(LOUISE_FULL1.clone()))
+				.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
+				.with_payloads(vec![idle.into()]),
+		)
+		.unwrap();
 
-        assert_eq!(Session::filter_presence(presence), result);
-    }
+		assert_eq!(Session::filter_presence(presence), result);
+	}
 }
