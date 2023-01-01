@@ -32,7 +32,7 @@ use xmpp_parsers::{
 		MucUser,
 	},
 	presence::{Presence, Type as PresenceType},
-	BareJid, Jid,
+	BareJid, Element, Jid,
 };
 
 #[derive(Debug, PartialEq, Eq)]
@@ -331,7 +331,163 @@ impl Room {
 			session.presence,
 			BroadcastPresence::Update,
 		)
-		.await?;
+		.await
+	}
+
+	/// Change participant nickname.
+	/// When reaching here, it has already been established that the requesting session comes from
+	/// somebody who is joined. The passed session has the newnick in its participant JID.
+	pub async fn change_nickname<C: ComponentTrait>(
+		&mut self,
+		component: &mut C,
+		joined_session: Session,
+		new_session: Session,
+	) -> Result<(), Error> {
+		let oldnick = &joined_session.participant().resource;
+		let newnick = &new_session.participant().resource;
+		let bare = BareJid::from(new_session.real().clone());
+
+		for (nick, occupant) in self.occupants.iter_mut() {
+			if nick == newnick && occupant.real != bare {
+				return Err(Error::NickAlreadyAssigned(newnick.clone()));
+			}
+		}
+
+
+		// Send unavailable for current session to everyone
+
+		let presence_leave = Presence::new(PresenceType::Unavailable)
+			.with_from(Jid::Full(joined_session.participant().clone()));
+
+		let presence_leave_to_others = presence_leave.clone().with_payloads(vec![MucUser {
+			status: vec![MucStatus::NewNick],
+			items: vec![MucItem::new(Affiliation::Owner, Role::None).with_nick(newnick.clone())],
+		}
+		.into()]);
+
+		for (nick, occupant) in self.occupants.iter() {
+			for session in occupant.iter() {
+				// Self occupant
+				if nick == oldnick {
+					let mucuser = MucUser {
+						status: vec![MucStatus::NewNick],
+						items: vec![MucItem::new(Affiliation::Owner, Role::None)
+							.with_nick(newnick.clone())
+							.with_jid(session.real().clone())],
+					};
+
+					// Self session
+					if session.real() == joined_session.real() {
+						let mucuser = MucUser {
+							status: vec![MucStatus::SelfPresence, MucStatus::NewNick],
+							items: vec![MucItem::new(Affiliation::Owner, Role::None)
+								.with_nick(newnick.clone())
+								.with_jid(joined_session.real().clone())],
+						};
+
+						let presence: Element = presence_leave
+							.clone()
+							.with_to(Jid::Full(session.real().clone()))
+							.with_payloads(vec![mucuser.into()])
+							.into();
+						component.send_stanza(presence).await?;
+					} else {
+						// Self occupant, other sessions
+						let presence: Element = presence_leave
+							.clone()
+							.with_to(Jid::Full(session.real().clone()))
+							.with_payloads(vec![mucuser.into()])
+							.into();
+						component.send_stanza(presence).await?;
+					}
+				} else {
+					// Other occupants' sessions
+					component
+						.send_stanza(
+							presence_leave_to_others
+								.clone()
+								.with_to(Jid::Full(session.real().clone())),
+						)
+						.await?;
+				}
+			}
+		}
+
+		// Remove old session
+		match self.get_mut_occupant(&joined_session) {
+			Ok(occupant) => {
+				occupant.remove_session(joined_session.presence.clone())?;
+				if occupant.iter().len() == 0 {
+					let _ = self.occupants.remove(oldnick);
+				}
+			}
+			_ => unreachable!(),
+		}
+
+		// Nickname isn't present already in the room. Create new occupant.
+		let occupant = Occupant::new(new_session.presence.clone())?;
+		self.occupants.insert(newnick.to_string(), occupant.clone());
+
+		// Send available for new session to everyone
+
+		let presence_join = Presence::new(PresenceType::None)
+			.with_from(Jid::Full(new_session.participant().clone()));
+
+		let presence_join_to_others = presence_join.clone().with_payloads(vec![MucUser {
+			status: vec![],
+			items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+		}
+		.into()]);
+
+		for (nick, occupant) in self.occupants.iter() {
+			for session in occupant.iter() {
+				// Self occupant
+				if nick == newnick {
+					let mucuser = MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)
+							.with_jid(new_session.real().clone())],
+					};
+
+					if session.real() == new_session.real() {
+						// Self session
+						let mucuser = MucUser {
+							status: vec![MucStatus::SelfPresence],
+							items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)
+								.with_jid(new_session.real().clone())],
+						};
+						component
+							.send_stanza(
+								presence_join
+									.clone()
+									.with_to(Jid::Full(session.real().clone()))
+									.with_payloads(vec![mucuser.clone().into()]),
+							)
+							.await?;
+					} else {
+						// Self occupant, other sessions
+						component
+							.send_stanza(
+								presence_join
+									.clone()
+									.with_to(Jid::Full(session.real().clone()))
+									.with_payloads(vec![mucuser.clone().into()]),
+							)
+							.await?;
+					}
+				} else {
+					// Other occupants' sessions
+					component
+						.send_stanza(
+							presence_join_to_others
+								.clone()
+								.with_to(Jid::Full(session.real().clone())),
+						)
+						.await?;
+				}
+			}
+		}
+
 		Ok(())
 	}
 
@@ -364,30 +520,45 @@ impl Room {
 		Ok(())
 	}
 
+	/// Fetch the session associated with the requesting realjid.
+	pub fn find_session(&self, requested_session: &Session) -> Result<Session, Error> {
+		// Go through all occupants, find if the session exists. If so return this occupant
+		for (_nick, occupant) in self.occupants.iter() {
+			#[allow(clippy::redundant_pattern_matching)]
+			if let Ok(joined_session) = occupant.find_session(requested_session) {
+				return Ok(joined_session.clone());
+			}
+		}
+
+		Err(Error::NonexistantSession)
+	}
+
 	/// Fetch the occupant associated with the provided nick and ensure the session is part of
 	/// it.
+	/// .
+	/// Fetch the occupant associated with the requesting realjid.
 	pub fn get_occupant(&self, session: &Session) -> Result<&Occupant, Error> {
-		if let Some(occupant) = self.occupants.get(&session.participant().resource) {
-			if occupant.contains(session.real()) {
-				Ok(occupant)
-			} else {
-				Err(Error::NonexistantSession(session.clone()))
+		// Go through all occupants, find if the session exists. If so return this occupant
+		for (_nick, occupant) in self.occupants.iter() {
+			#[allow(clippy::redundant_pattern_matching)]
+			if let Ok(_) = occupant.find_session(session) {
+				return Ok(occupant);
 			}
-		} else {
-			Err(Error::ParticipantNotFound(
-				session.participant().resource.clone(),
-			))
 		}
+
+		Err(Error::NonexistantSession)
 	}
 
 	/// Fetch a mutable reference of the occupant associated with the provided nick and ensure the
 	/// session is part of it.
+	/// .
+	/// Fetch a mutable reference to the occupant associated with the requesting realjid.
 	pub fn get_mut_occupant(&mut self, session: &Session) -> Result<&mut Occupant, Error> {
 		if let Some(occupant) = self.occupants.get_mut(&session.participant().resource) {
 			if occupant.contains(session.real()) {
 				Ok(occupant)
 			} else {
-				Err(Error::NonexistantSession(session.clone()))
+				Err(Error::NonexistantSession)
 			}
 		} else {
 			Err(Error::ParticipantNotFound(
@@ -406,8 +577,9 @@ mod tests {
 	use super::*;
 	use crate::component::TestComponent;
 	use crate::tests::templates::{
-		LOUISE_FULL1, LOUISE_NICK, LOUISE_ROOM1_PART, ROOM1_BARE, ROSA_FULL1, ROSA_NICK,
-		ROSA_ROOM1_PART, SUGAKO_FULL1, SUGAKO_NICK, SUGAKO_ROOM1_PART,
+		new_room, LOUISE_BARE, LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART,
+		LOUISE_ROOM1_PART2, ROOM1_BARE, ROSA_FULL1, ROSA_NICK, ROSA_ROOM1_PART, SUGAKO_FULL1,
+		SUGAKO_NICK, SUGAKO_ROOM1_PART,
 	};
 	use std::str::FromStr;
 	use xmpp_parsers::{
@@ -809,5 +981,45 @@ mod tests {
 		)
 		.await
 		.unwrap();
+	}
+
+	#[tokio::test]
+	async fn get_occupant() {
+		let room = new_room(
+			ROOM1_BARE.clone(),
+			vec![
+				(LOUISE_NICK, vec![LOUISE_FULL1.clone()]),
+				("newnick", vec![LOUISE_FULL2.clone()]),
+			],
+		)
+		.await;
+
+		let result = room.occupants.get("newnick").unwrap();
+
+		let presence1 = PresenceFull::try_from(
+			Presence::new(PresenceType::None)
+				.with_from(Jid::Full(LOUISE_FULL2.clone()))
+				.with_to(Jid::Full(LOUISE_ROOM1_PART2.clone())),
+		)
+		.unwrap();
+		let session1 = Session::try_from(presence1).unwrap();
+		match room.get_occupant(&session1) {
+			Ok(occupant) => assert_eq!(occupant, result),
+			other => panic!("Error: {other:?}"),
+		}
+
+		// Sessions not joined to the room, even from the same barejid, should be rejected
+		let louise_full3 = LOUISE_BARE.clone().with_resource("othernick");
+		let presence2 = PresenceFull::try_from(
+			Presence::new(PresenceType::None)
+				.with_from(Jid::Full(louise_full3))
+				.with_to(Jid::Full(LOUISE_ROOM1_PART2.clone())),
+		)
+		.unwrap();
+		let session2 = Session::try_from(presence2).unwrap();
+		match room.get_occupant(&session2) {
+			Err(Error::NonexistantSession) => (),
+			other => panic!("Error: {other:?}"),
+		}
 	}
 }

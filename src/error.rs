@@ -29,7 +29,7 @@ pub enum Error {
 	NickAlreadyAssigned(String),
 	/// Raised when editing or fetching an occupant with a session that isn't associated with the
 	/// occupant.
-	NonexistantSession(Session),
+	NonexistantSession,
 	SessionAlreadyExists(Session),
 	/// Raised when fetching an occupant with a nickname that isn't assigned in the room.
 	ParticipantNotFound(String),
@@ -54,7 +54,7 @@ impl fmt::Display for Error {
 		match self {
 			Error::MismatchJids(jid1, jid2) => write!(f, "Mismatch Jids: {jid1}, {jid2}"),
 			Error::NickAlreadyAssigned(err) => write!(f, "Nickname already assigned: {err}"),
-			Error::NonexistantSession(err) => write!(f, "Session doesn't exist: {err:?}"),
+			Error::NonexistantSession => write!(f, "Session doesn't exist"),
 			Error::SessionAlreadyExists(err) => write!(f, "Session already exist: {err:?}"),
 			Error::ParticipantNotFound(err) => write!(f, "Participant not found: {err}"),
 			Error::InvalidOriginJid => write!(f, "Invalid origin JID"),

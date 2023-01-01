@@ -17,6 +17,7 @@ use crate::component::ComponentTrait;
 use crate::error::Error;
 use crate::presence::PresenceFull;
 use crate::room::Room;
+use crate::session::Session;
 
 use std::collections::HashMap;
 use std::ops::ControlFlow;
@@ -103,28 +104,46 @@ async fn handle_presence_full_available<C: ComponentTrait>(
 			}
 		} else if let ControlFlow::Continue(_) = muc {
 			// <{muc}x/> wasn't found
+
+			let new_session = Session::try_from(presence.clone())?;
+
+			// Is the session realjid joined?
+			if let Ok(joined_session) = room.find_session(&new_session) {
+				// Is the session participant the same as the existing session?
+				if joined_session.participant() == new_session.participant() {
+					room.update_presence(component, presence).await?
+				} else {
+					room.change_nickname(component, joined_session, new_session)
+						.await?;
+				}
+			} else {
+				// Session isn't joined. Reject
+				let error = Presence::new(PresenceType::Unavailable)
+					.with_from(participant)
+					.with_to(realjid)
+					.with_payloads(vec![MucUser {
+						status: vec![
+							MucStatus::SelfPresence,
+							MucStatus::Kicked,
+							MucStatus::ServiceErrorKick,
+						],
+						items: {
+							vec![MucItem::new(Affiliation::None, Role::None)
+								.with_reason("You are not in the room.")]
+						},
+					}
+					.into()]);
+				component.send_stanza(error).await?
+			}
+
+			/*
 			match room.update_presence(component, presence.clone()).await {
 				Ok(()) => (),
 				Err(Error::ParticipantNotFound(_)) => {
-					let error = Presence::new(PresenceType::Unavailable)
-						.with_from(participant)
-						.with_to(realjid)
-						.with_payloads(vec![MucUser {
-							status: vec![
-								MucStatus::SelfPresence,
-								MucStatus::Kicked,
-								MucStatus::ServiceErrorKick,
-							],
-							items: {
-								vec![MucItem::new(Affiliation::None, Role::None)
-									.with_reason("You are not in the room.")]
-							},
-						}
-						.into()]);
-					component.send_stanza(error).await?
 				}
 				err => err?,
 			}
+			*/
 		}
 	} else {
 		debug!("Presence received to new room: {}", &roomjid);
@@ -163,7 +182,7 @@ async fn handle_presence_full_unavailable<C: ComponentTrait>(
 	if let Some(mut room) = rooms.remove(&roomjid) {
 		match room.remove_session(component, presence.clone()).await {
 			Ok(()) => (),
-			Err(Error::NonexistantSession(_)) => {
+			Err(Error::NonexistantSession) => {
 				component.send_stanza(error).await.unwrap();
 			}
 			Err(err) => Err(err).unwrap(),

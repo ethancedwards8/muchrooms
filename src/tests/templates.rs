@@ -37,8 +37,11 @@ pub const LOUISE_FULL1: LazyLock<FullJid> =
 pub const LOUISE_FULL2: LazyLock<FullJid> =
 	LazyLock::new(|| LOUISE_BARE.clone().with_resource("desktop"));
 pub const LOUISE_NICK: &'static str = "louise";
+pub const LOUISE_NICK2: &'static str = "louise_";
 pub const LOUISE_ROOM1_PART: LazyLock<FullJid> =
 	LazyLock::new(|| ROOM1_BARE.clone().with_resource(LOUISE_NICK));
+pub const LOUISE_ROOM1_PART2: LazyLock<FullJid> =
+	LazyLock::new(|| ROOM1_BARE.clone().with_resource(LOUISE_NICK2));
 
 /// https://en.wikipedia.org/wiki/Kanno_Sugako
 pub const SUGAKO_BARE: LazyLock<BareJid> =

@@ -50,6 +50,17 @@ impl Occupant {
 		&self.sessions[0]
 	}
 
+	/// Fetch the session associated with the requesting realjid.
+	pub fn find_session(&self, queried_session: &Session) -> Result<Session, Error> {
+		for session in self.sessions.iter() {
+			if session.real() == queried_session.real() {
+				return Ok(session.clone());
+			}
+		}
+
+		Err(Error::NonexistantSession)
+	}
+
 	/// Add a new session to the occupant
 	pub fn add_session(&mut self, presence: PresenceFull) -> Result<(), Error> {
 		let new_session = Session::try_from(presence)?;
@@ -82,7 +93,7 @@ impl Occupant {
 		if len != self.sessions.len() {
 			Ok(())
 		} else {
-			Err(Error::NonexistantSession(own_session))
+			Err(Error::NonexistantSession)
 		}
 	}
 
@@ -97,7 +108,7 @@ impl Occupant {
 			}
 		}
 
-		Err(Error::NonexistantSession(own_session))
+		Err(Error::NonexistantSession)
 	}
 
 	/// Return whether a Jid matches the occupant. If FullJid, compare with each session, otherwise
@@ -200,11 +211,8 @@ mod tests {
 		occupant.remove_session(presence_leave_louise2).unwrap();
 
 		match occupant.update_presence(presence2) {
-			Err(Error::NonexistantSession(session)) if session.real() == &*LOUISE_FULL2 => (),
-			err => panic!(
-				"Should return Error::NonexistantSession(Session {{ {:?} }}), returned: {:?}",
-				*LOUISE_FULL2, err,
-			),
+			Err(Error::NonexistantSession) => (),
+			err => panic!("Should return Error::NonexistantSession, returned: {err:?}",),
 		}
 	}
 }
