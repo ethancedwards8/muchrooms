@@ -141,13 +141,16 @@ async fn join_nick_already_assigned() {
 		Presence::new(PresenceType::Error)
 			.with_from(LOUISE_ROOM1_PART.clone())
 			.with_to(Jid::Full(SUGAKO_FULL1.clone()))
-			.with_payloads(vec![StanzaError::new(
-				ErrorType::Cancel,
-				DefinedCondition::Conflict,
-				"en",
-				format!("Nickname conflict: {}", LOUISE_NICK),
-			)
-			.into()]),
+			.with_payloads(vec![
+				Muc::new().into(),
+				StanzaError::new(
+					ErrorType::Cancel,
+					DefinedCondition::Conflict,
+					"en",
+					format!("Nickname conflict: {}", LOUISE_NICK),
+				)
+				.into(),
+			]),
 	);
 
 	handle_stanza(&mut component, &mut rooms).await.unwrap();
@@ -634,6 +637,48 @@ async fn nickname_change() {
 				items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
 			}
 			.into()]),
+	);
+
+	handle_stanza(&mut component, &mut rooms).await.unwrap();
+}
+
+#[tokio::test]
+async fn nickname_conflict() {
+	let mut rooms: HashMap<BareJid, Room> = HashMap::new();
+	rooms.insert(
+		ROOM1_BARE.clone(),
+		new_room(
+			ROOM1_BARE.clone(),
+			vec![
+				(LOUISE_NICK, vec![LOUISE_FULL1.clone()]),
+				(SUGAKO_NICK, vec![SUGAKO_FULL1.clone()]),
+			],
+		)
+		.await,
+	);
+
+	let update: Element = Presence::new(PresenceType::None)
+		.with_from(Jid::Full(LOUISE_FULL1.clone()))
+		.with_to(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+		.into();
+
+	let mut component = TestComponent::new(vec![update]);
+
+	// Conflict presence
+	component.expect(
+		Presence::new(PresenceType::Error)
+			.with_from(Jid::Full(SUGAKO_ROOM1_PART.clone()))
+			.with_to(Jid::Full(LOUISE_FULL1.clone()))
+			.with_payloads(vec![
+				Muc::new().into(),
+				StanzaError::new(
+					ErrorType::Cancel,
+					DefinedCondition::Conflict,
+					"en",
+					format!("Nickname conflict: {}", SUGAKO_NICK),
+				)
+				.into(),
+			]),
 	);
 
 	handle_stanza(&mut component, &mut rooms).await.unwrap();

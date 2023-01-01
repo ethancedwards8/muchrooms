@@ -41,7 +41,28 @@ pub async fn handle_presence<C: ComponentTrait>(
 	if let Ok(presence) = PresenceFull::try_from(presence.clone()) {
 		match presence.type_ {
 			PresenceType::None => {
-				handle_presence_full_available(component, presence.clone(), rooms).await?
+				match handle_presence_full_available(component, presence.clone(), rooms).await {
+					Ok(()) => (),
+					Err(Error::NickAlreadyAssigned(nick)) => {
+						let realjid = presence.from.clone().unwrap();
+						let participant = presence.to.clone().unwrap();
+						let error = Presence::new(PresenceType::Error)
+							.with_from(participant)
+							.with_to(realjid)
+							.with_payloads(vec![
+								Muc::new().into(),
+								StanzaError::new(
+									ErrorType::Cancel,
+									DefinedCondition::Conflict,
+									"en",
+									format!("Nickname conflict: {nick}"),
+								)
+								.into(),
+							]);
+						component.send_stanza(error).await?;
+					}
+					Err(_) => todo!(),
+				}
 			}
 			PresenceType::Unavailable => {
 				handle_presence_full_unavailable(component, presence.clone(), rooms).await?
@@ -85,23 +106,7 @@ async fn handle_presence_full_available<C: ComponentTrait>(
 		debug!("Presence received to existing room: {}", &roomjid);
 		if let ControlFlow::Break(_) = muc {
 			// <{muc}x/> was found
-			match room.add_session(component, presence.clone()).await {
-				Ok(_) => (),
-				Err(Error::NickAlreadyAssigned(nick)) => {
-					let error = Presence::new(PresenceType::Error)
-						.with_from(participant.clone())
-						.with_to(realjid.clone())
-						.with_payloads(vec![StanzaError::new(
-							ErrorType::Cancel,
-							DefinedCondition::Conflict,
-							"en",
-							format!("Nickname conflict: {nick}"),
-						)
-						.into()]);
-					component.send_stanza(error).await?;
-				}
-				err => err.unwrap(),
-			}
+			room.add_session(component, presence.clone()).await?;
 		} else if let ControlFlow::Continue(_) = muc {
 			// <{muc}x/> wasn't found
 
