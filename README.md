@@ -24,7 +24,7 @@ file.
 	* [ ] Updates
 	* [-] Probes (storing updates to answer probes)
 		- Storing presences but not answering when they're being queried, yet.
-	* [ ] Nick changes
+	* [x] Nick changes
 - [-] Iq
 	* [-] Ping answers
 		- [x] Ping component (always succeeds)
