@@ -347,12 +347,17 @@ impl Room {
 		let newnick = &new_session.participant().resource;
 		let bare = BareJid::from(new_session.real().clone());
 
+		let mut merge = false;
 		for (nick, occupant) in self.occupants.iter_mut() {
-			if nick == newnick && occupant.real != bare {
-				return Err(Error::NickAlreadyAssigned(newnick.clone()));
+			if nick == newnick {
+				if occupant.real != bare {
+					return Err(Error::NickAlreadyAssigned(newnick.clone()));
+				} else {
+					merge = true;
+					break;
+				}
 			}
 		}
-
 
 		// Send unavailable for current session to everyone
 
@@ -402,13 +407,29 @@ impl Room {
 					}
 				} else {
 					// Other occupants' sessions
-					component
-						.send_stanza(
-							presence_leave_to_others
-								.clone()
-								.with_to(Jid::Full(session.real().clone())),
-						)
-						.await?;
+					if occupant.real == bare {
+						// Same barejid
+						let mucuser = MucUser {
+							status: vec![MucStatus::NewNick],
+							items: vec![MucItem::new(Affiliation::Owner, Role::None)
+								.with_nick(newnick.clone())
+								.with_jid(joined_session.real().clone())],
+						};
+
+						let presence = presence_leave
+							.clone()
+							.with_to(Jid::Full(session.real().clone()))
+							.with_payloads(vec![mucuser.into()]);
+						component.send_stanza(presence).await?;
+					} else {
+						component
+							.send_stanza(
+								presence_leave_to_others
+									.clone()
+									.with_to(Jid::Full(session.real().clone())),
+							)
+							.await?;
+					}
 				}
 			}
 		}
@@ -424,9 +445,17 @@ impl Room {
 			_ => unreachable!(),
 		}
 
-		// Nickname isn't present already in the room. Create new occupant.
-		let occupant = Occupant::new(new_session.presence.clone())?;
-		self.occupants.insert(newnick.to_string(), occupant.clone());
+		if merge {
+			// Merge the new session
+			match self.get_mut_occupant(&new_session) {
+				Ok(occupant) => occupant.add_session(new_session.presence.clone())?,
+				_ => unreachable!(), // We've already established that the occupant existed.
+			}
+		} else {
+			// Nickname isn't present already in the room. Create new occupant.
+			let occupant = Occupant::new(new_session.presence.clone())?;
+			self.occupants.insert(newnick.to_string(), occupant.clone());
+		}
 
 		// Send available for new session to everyone
 
@@ -439,23 +468,29 @@ impl Room {
 		}
 		.into()]);
 
+		let occupant = self.get_occupant(&new_session)?;
+		let mucuser = MucUser {
+			status: vec![],
+			items: {
+				occupant
+					.iter()
+					.map(|session| {
+						MucItem::new(Affiliation::Owner, Role::Moderator)
+							.with_jid(session.real().clone())
+					})
+					.collect::<Vec<_>>()
+			},
+		};
+
 		for (nick, occupant) in self.occupants.iter() {
 			for session in occupant.iter() {
 				// Self occupant
 				if nick == newnick {
-					let mucuser = MucUser {
-						status: vec![],
-						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)
-							.with_jid(new_session.real().clone())],
-					};
-
 					if session.real() == new_session.real() {
 						// Self session
-						let mucuser = MucUser {
-							status: vec![MucStatus::SelfPresence],
-							items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)
-								.with_jid(new_session.real().clone())],
-						};
+						let mut mucuser = mucuser.clone();
+						mucuser.status = vec![MucStatus::SelfPresence];
+
 						component
 							.send_stanza(
 								presence_join
