@@ -54,6 +54,7 @@ async fn main() -> Result<(), Error> {
 	let server = "::1";
 	let port = 5347u16;
 
+	#[cfg(not(test))]
 	env_logger::init();
 
 	let mut component = Component::new(jid, passwd, server, port).await.unwrap();

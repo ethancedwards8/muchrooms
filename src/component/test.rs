@@ -125,7 +125,7 @@ pub struct Component {
 
 impl Component {
 	pub fn new(in_buffer: Vec<Element>) -> Self {
-		env_logger::builder().is_test(true).init();
+		let _ = env_logger::builder().is_test(true).try_init();
 
 		Component {
 			in_buffer: VecDeque::from(
