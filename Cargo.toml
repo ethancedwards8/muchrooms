@@ -19,3 +19,4 @@ xmpp-parsers = { version = "^0.19", features = ["component"] }
 
 [dev-dependencies]
 syntect = "5.0"
+diff = "0.1"
