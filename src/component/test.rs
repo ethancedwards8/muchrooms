@@ -210,7 +210,7 @@ impl Component {
 
 		if expected == actual {
 			return format!(
-				"\nexpected: `{}`\n  \x1b[31mactual\x1b[0m: `{}`\n",
+				"\nexpected: `{}`\n  \x1b[32mactual\x1b[0m: `{}`\n",
 				hl_expected, hl_actual
 			);
 		}
