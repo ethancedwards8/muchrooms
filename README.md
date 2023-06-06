@@ -69,3 +69,8 @@ file.
 	* [ ] Secret
 	* [ ] Admins?
 	* [ ] ...?
+
+## To Think About
+
+https://logs.xmpp.org/xsf/2023-01-05?p=h#2023-01-05-fe0286ff34b3de39
+> A MUC could pretend to be non-anon and give out burner JIDs at a companion service
