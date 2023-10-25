@@ -37,8 +37,8 @@ impl Occupant {
 		let participant = presence.to.clone().map(FullJid::try_from).unwrap().unwrap();
 		let session = Session::try_from(presence)?;
 		Ok(Occupant {
-			real: BareJid::from(session.real().clone()),
-			nick: participant.resource.clone(),
+			real: BareJid::from(session.real().to_bare()),
+			nick: participant.resource_str().to_string(),
 			participant,
 			sessions: vec![session],
 		})
@@ -64,7 +64,7 @@ impl Occupant {
 	/// Add a new session to the occupant
 	pub fn add_session(&mut self, presence: PresenceFull) -> Result<(), Error> {
 		let new_session = Session::try_from(presence)?;
-		if BareJid::from(new_session.real().clone()) != self.real {
+		if BareJid::from(new_session.real().to_bare()) != self.real {
 			return Err(Error::MismatchJids(
 				Jid::from(self.real.clone()),
 				Jid::from(new_session.real().clone()),

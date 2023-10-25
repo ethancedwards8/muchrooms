@@ -96,22 +96,24 @@ async fn handle_iq_ping<C: ComponentTrait>(
 			// Pinging a participant. The resource needs to be currently joined.
 			if let Jid::Full(participant) = to.clone() {
 				// TODO: Reply from participant if joined and nick is correct
-				let bare = BareJid::from(to.clone());
-				if let Some(room) = rooms.get(&bare) &&
-                   room.is_joined(&participant) &&
-                   let Some(occupant) = room.occupants.get(&participant.resource) {
-                    if occupant.contains(&from) {
-                        let success = success.clone().with_from(Jid::Full(participant));
-                        component.send_stanza(success).await?;
-                        return Ok(());
-                    }
+				let bare = BareJid::from(to.clone().to_bare());
+				let nick = participant.resource_str();
+				if let Some(room) = rooms.get(&bare)
+					&& room.is_joined(&participant)
+					&& let Some(occupant) = room.occupants.get(nick)
+				{
+					if occupant.contains(&from) {
+						let success = success.clone().with_from(Jid::Full(participant));
+						component.send_stanza(success).await?;
+						return Ok(());
+					}
 
-                    return Ok(());
-                }
+					return Ok(());
+				}
 			} else if let Jid::Bare(to) = to.clone() {
 				// Pinging the component
-				if to.node.is_none() {
-					let domain = BareJid::from_str(&to.domain).unwrap();
+				if to.node().is_none() {
+					let domain = BareJid::from_str(to.domain_str()).unwrap();
 					let success = success.clone().with_from(Jid::Bare(domain));
 					component.send_stanza(success).await?;
 				// Pinging a room. User is required to have an affiliation other than none if
@@ -130,7 +132,7 @@ async fn handle_iq_ping<C: ComponentTrait>(
 				StanzaError {
 					type_: ErrorType::Modify,
 					defined_condition: DefinedCondition::NotAcceptable,
-					by: Some(Jid::Bare(BareJid::from(to.clone()))),
+					by: Some(Jid::Bare(BareJid::from(to.to_bare()))),
 					texts: BTreeMap::new(),
 					other: None,
 				},

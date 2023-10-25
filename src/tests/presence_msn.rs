@@ -116,7 +116,7 @@ async fn join() {
 			assert_eq!(room.occupants.len(), 1);
 			assert_eq!(
 				room.occupants
-					.get(&LOUISE_ROOM1_PART.resource)
+					.get(LOUISE_ROOM1_PART.resource_str())
 					.unwrap()
 					.sessions
 					.len(),

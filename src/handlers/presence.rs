@@ -88,7 +88,7 @@ async fn handle_presence_full_available<C: ComponentTrait>(
 		.unwrap()
 		.unwrap();
 	let participant: FullJid = presence.to.clone().map(FullJid::try_from).unwrap().unwrap();
-	let roomjid: BareJid = BareJid::from(participant.clone());
+	let roomjid: BareJid = BareJid::from(participant.to_bare());
 
 	let muc = presence
 		.payloads
@@ -172,7 +172,7 @@ async fn handle_presence_full_unavailable<C: ComponentTrait>(
 		.unwrap()
 		.unwrap();
 	let participant: FullJid = presence.to.clone().map(FullJid::try_from).unwrap().unwrap();
-	let roomjid: BareJid = BareJid::from(participant.clone());
+	let roomjid: BareJid = BareJid::from(participant.to_bare());
 
 	let error = Presence::new(PresenceType::Error)
 		.with_from(participant.clone())

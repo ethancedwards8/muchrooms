@@ -311,13 +311,13 @@ impl Room {
 		presence: PresenceFull,
 	) -> Result<(), Error> {
 		let new_session = Session::try_from(presence)?;
-		let new_nick = new_session.participant().resource.clone();
+		let new_nick = new_session.participant().resource_str().to_string();
 		let realjid = new_session.real().clone();
 
 		// Ensure nick isn't already assigned
 		self.occupants.iter().try_for_each(|(nick, occupant)| {
 			let new_nick = new_nick.as_str();
-			if new_nick == nick && occupant.real != BareJid::from(realjid.clone()) {
+			if new_nick == nick && occupant.real != BareJid::from(realjid.to_bare()) {
 				return Err(Error::NickAlreadyAssigned(String::from(new_nick)));
 			}
 			Ok(())
@@ -407,15 +407,15 @@ impl Room {
 		joined_session: Session,
 		new_session: Session,
 	) -> Result<(), Error> {
-		let oldnick = &joined_session.participant().resource;
-		let newnick = &new_session.participant().resource;
-		let bare = BareJid::from(new_session.real().clone());
+		let oldnick = joined_session.participant().resource_str();
+		let newnick = new_session.participant().resource_str();
+		let bare = BareJid::from(new_session.real().to_bare());
 
 		let mut merge = false;
 		for (nick, occupant) in self.occupants.iter_mut() {
 			if nick == newnick {
 				if occupant.real != bare {
-					return Err(Error::NickAlreadyAssigned(newnick.clone()));
+					return Err(Error::NickAlreadyAssigned(String::from(newnick)));
 				} else {
 					merge = true;
 					break;
@@ -430,7 +430,7 @@ impl Room {
 			self.get_occupant(&joined_session)?,
 			joined_session.presence.clone(),
 			BroadcastPresence::Leave,
-			Some(&**newnick),
+			Some(&String::from(newnick)),
 		)
 		.await?;
 
@@ -533,7 +533,8 @@ impl Room {
 	) -> Result<(), Error> {
 		let session = Session::try_from(presence)?;
 		// If occupant doesn't exist, ignore.
-		if let Some(mut occupant) = self.occupants.remove(&session.participant().resource) {
+		let nick = session.participant().resource_str();
+		if let Some(mut occupant) = self.occupants.remove(nick) {
 			self.broadcast_presence(
 				component,
 				&occupant,
@@ -547,7 +548,7 @@ impl Room {
 			if occupant.iter().len() > 0 {
 				let _ = self
 					.occupants
-					.insert(session.participant().resource.clone(), occupant);
+					.insert(session.participant().resource_str().to_string(), occupant);
 			}
 		} else {
 			// TODO: Error
@@ -590,7 +591,10 @@ impl Room {
 	/// .
 	/// Fetch a mutable reference to the occupant associated with the requesting realjid.
 	pub fn get_mut_occupant(&mut self, session: &Session) -> Result<&mut Occupant, Error> {
-		if let Some(occupant) = self.occupants.get_mut(&session.participant().resource) {
+		if let Some(occupant) = self
+			.occupants
+			.get_mut(&session.participant().resource_str().to_string())
+		{
 			if occupant.contains(session.real()) {
 				Ok(occupant)
 			} else {
@@ -598,7 +602,7 @@ impl Room {
 			}
 		} else {
 			Err(Error::ParticipantNotFound(
-				session.participant().resource.clone(),
+				session.participant().resource_str().to_string(),
 			))
 		}
 	}
@@ -631,11 +635,11 @@ mod tests {
 	async fn broadcast_presence_resync() {
 		let roomjid = BareJid::from_str("room@muc").unwrap();
 		let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-		let participant1 = roomjid.clone().with_resource(String::from("nick1"));
+		let participant1 = roomjid.clone().with_resource_str("nick1").unwrap();
 		let realjid2 = FullJid::from_str("qxx@foo/bar").unwrap();
-		let participant2 = roomjid.clone().with_resource(String::from("nick2"));
+		let participant2 = roomjid.clone().with_resource_str("nick2").unwrap();
 		let realjid3 = FullJid::from_str("bar@qxx/foo").unwrap();
-		let participant3 = roomjid.clone().with_resource(String::from("nick3"));
+		let participant3 = roomjid.clone().with_resource_str("nick3").unwrap();
 
 		let presence1 = PresenceFull::try_from(
 			Presence::new(PresenceType::None)
@@ -662,16 +666,16 @@ mod tests {
 
 		room.occupants = BTreeMap::new();
 		room.occupants.insert(
-			participant1.resource.clone(),
+			participant1.resource_str().to_string(),
 			Occupant::new(presence1).unwrap(),
 		);
 		room.occupants.insert(
-			participant2.resource.clone(),
+			participant2.resource_str().to_string(),
 			Occupant::new(presence2).unwrap(),
 		);
 		let occupant3 = Occupant::new(presence3.clone()).unwrap();
 		room.occupants
-			.insert(participant3.resource.clone(), occupant3.clone());
+			.insert(participant3.resource_str().to_string(), occupant3.clone());
 
 		let self_item = MucItem::try_from(
             r#"<item xmlns="http://jabber.org/protocol/muc#user" affiliation="owner" role="moderator" jid="bar@qxx/foo"/>"#
@@ -730,11 +734,11 @@ mod tests {
 	async fn broadcast_presence_update() {
 		let roomjid = BareJid::from_str("room@muc").unwrap();
 		let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-		let participant1 = roomjid.clone().with_resource(String::from("nick1"));
+		let participant1 = roomjid.clone().with_resource_str("nick1").unwrap();
 		let realjid2 = FullJid::from_str("qxx@foo/bar").unwrap();
-		let participant2 = roomjid.clone().with_resource(String::from("nick2"));
+		let participant2 = roomjid.clone().with_resource_str("nick2").unwrap();
 		let realjid3 = FullJid::from_str("bar@qxx/foo").unwrap();
-		let participant3 = roomjid.clone().with_resource(String::from("nick3"));
+		let participant3 = roomjid.clone().with_resource_str("nick3").unwrap();
 
 		let presence1 = PresenceFull::try_from(
 			Presence::new(PresenceType::None)
@@ -761,16 +765,16 @@ mod tests {
 
 		room.occupants = BTreeMap::new();
 		room.occupants.insert(
-			participant1.resource.clone(),
+			participant1.resource_str().to_string(),
 			Occupant::new(presence1).unwrap(),
 		);
 		room.occupants.insert(
-			participant2.resource.clone(),
+			participant2.resource_str().to_string(),
 			Occupant::new(presence2).unwrap(),
 		);
 		let occupant3 = Occupant::new(presence3.clone()).unwrap();
 		room.occupants
-			.insert(participant3.resource.clone(), occupant3.clone());
+			.insert(participant3.resource_str().to_string(), occupant3.clone());
 
 		// BroadcastPresence::Update
 		let mut component = TestComponent::new(vec![]);
@@ -812,11 +816,11 @@ mod tests {
 	async fn broadcast_presence_join() {
 		let roomjid = BareJid::from_str("room@muc").unwrap();
 		let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
-		let participant1 = roomjid.clone().with_resource(String::from("nick1"));
+		let participant1 = roomjid.clone().with_resource_str("nick1").unwrap();
 		let realjid2 = FullJid::from_str("qxx@foo/bar").unwrap();
-		let participant2 = roomjid.clone().with_resource(String::from("nick2"));
+		let participant2 = roomjid.clone().with_resource_str("nick2").unwrap();
 		let realjid3 = FullJid::from_str("bar@qxx/foo").unwrap();
-		let participant3 = roomjid.clone().with_resource(String::from("nick3"));
+		let participant3 = roomjid.clone().with_resource_str("nick3").unwrap();
 
 		let presence1 = PresenceFull::try_from(
 			Presence::new(PresenceType::None)
@@ -843,16 +847,16 @@ mod tests {
 
 		room.occupants = BTreeMap::new();
 		room.occupants.insert(
-			participant1.resource.clone(),
+			participant1.resource_str().to_string(),
 			Occupant::new(presence1.clone()).unwrap(),
 		);
 		room.occupants.insert(
-			participant2.resource.clone(),
+			participant2.resource_str().to_string(),
 			Occupant::new(presence2.clone()).unwrap(),
 		);
 		let occupant3 = Occupant::new(presence3.clone()).unwrap();
 		room.occupants
-			.insert(participant3.resource.clone(), occupant3.clone());
+			.insert(participant3.resource_str().to_string(), occupant3.clone());
 
 		let self_item = MucItem::try_from(
             r#"<item xmlns="http://jabber.org/protocol/muc#user" affiliation="owner" role="moderator" jid="bar@qxx/foo"/>"#
@@ -1049,7 +1053,7 @@ mod tests {
 		}
 
 		// Sessions not joined to the room, even from the same barejid, should be rejected
-		let louise_full3 = LOUISE_BARE.clone().with_resource("othernick");
+		let louise_full3 = LOUISE_BARE.clone().with_resource_str("othernick").unwrap();
 		let presence2 = PresenceFull::try_from(
 			Presence::new(PresenceType::None)
 				.with_from(Jid::Full(louise_full3))

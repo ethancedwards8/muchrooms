@@ -15,7 +15,7 @@
 use crate::component::TestComponent;
 use crate::handlers::handle_stanza;
 use crate::room::Room;
-use crate::tests::templates::{COMPONENT_JID, LOUISE_FULL1, LOUISE_ROOM1_PART};
+use crate::tests::templates::{COMPONENT_JID, LOUISE_FULL1, LOUISE_ROOM1_PART, ROOM1_BARE};
 
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
@@ -119,8 +119,8 @@ async fn self_ping_answer() {
 #[tokio::test]
 async fn self_ping_participant_non_existing() {
 	let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
-	let roomjid = COMPONENT_JID.clone().with_node("room");
-	let participant1 = roomjid.clone().with_resource("nick1");
+	let roomjid = ROOM1_BARE.clone();
+	let participant1 = roomjid.with_resource_str("nick1").unwrap();
 
 	let ping: Element = Iq {
 		from: Some(realjid1.clone()),
@@ -154,7 +154,7 @@ async fn self_ping_participant_non_existing() {
 #[tokio::test]
 async fn ping_room() {
 	let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
-	let roomjid = COMPONENT_JID.clone().with_node("room");
+	let roomjid = ROOM1_BARE.clone();
 
 	let ping: Element = Iq {
 		from: Some(realjid1.clone()),
