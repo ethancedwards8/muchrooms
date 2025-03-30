@@ -49,7 +49,8 @@ file.
 	* [ ] Locked
 	* [ ] Destroyed / Tombstoned?
 - [ ] Private Messages?
-- [ ] Possible optimisations
+- [ ] MUC Eventing Protocol (MEP - 0316)
+- [ ] Optimisations
 	* [ ] Presence versioning (0436)
 	* [ ] Room Activity Indicator (0437)
 	* [ ] Affiliation versioning (0463)
