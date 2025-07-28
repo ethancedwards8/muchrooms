@@ -21,7 +21,7 @@ use crate::error::Error;
 
 use async_trait::async_trait;
 use futures::Stream;
-use xmpp_parsers::Element;
+use tokio_xmpp::Element;
 
 // Testable interface
 #[async_trait]

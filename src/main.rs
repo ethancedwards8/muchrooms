@@ -13,8 +13,6 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#![feature(let_chains)]
-#![feature(lazy_cell)]
 // Maybe change that someday?
 #![allow(clippy::result_large_err)]
 
@@ -39,7 +37,7 @@ use std::env::args;
 use std::process::exit;
 
 use log::info;
-use xmpp_parsers::BareJid;
+use tokio_xmpp::BareJid;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {

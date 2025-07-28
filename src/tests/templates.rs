@@ -17,18 +17,15 @@ use crate::occupant::Occupant;
 use crate::presence::PresenceFull;
 use crate::room::Room;
 use crate::session::Nick;
-use jid::{DomainPart, NodePart};
+use jid::{BareJid, DomainPart, FullJid, NodePart};
 use std::str::FromStr;
 use std::sync::LazyLock;
-use xmpp_parsers::{
-	presence::{Presence, Type as PresenceType},
-	BareJid, FullJid,
-};
+use tokio_xmpp::parsers::presence::{Presence, Type as PresenceType};
 
 const COMPONENT_DOMAIN_PART: LazyLock<DomainPart> =
-	LazyLock::new(|| DomainPart::new("commons.social").unwrap());
+	LazyLock::new(|| DomainPart::new("commons.social").unwrap().into());
 pub const COMPONENT_JID: LazyLock<BareJid> =
-	LazyLock::new(|| BareJid::from_parts(None, &COMPONENT_DOMAIN_PART));
+	LazyLock::new(|| BareJid::from_parts(None, &*COMPONENT_DOMAIN_PART));
 pub const ROOM1_BARE: LazyLock<BareJid> = LazyLock::new(|| {
 	let node = NodePart::new("direct-action").unwrap();
 	BareJid::from_parts(Some(&node), &COMPONENT_DOMAIN_PART)

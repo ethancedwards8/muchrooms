@@ -20,14 +20,17 @@ use crate::tests::templates::{COMPONENT_JID, LOUISE_FULL1, LOUISE_ROOM1_PART, RO
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
-use xmpp_parsers::{
-	disco::{DiscoInfoQuery, DiscoInfoResult, Feature},
-	iq::{Iq, IqType},
-	muc::Muc,
-	ping::Ping,
-	presence::{Presence, Type as PresenceType},
-	stanza_error::{DefinedCondition, ErrorType, StanzaError},
-	BareJid, Element, FullJid, Jid,
+use jid::{BareJid, FullJid, Jid};
+use tokio_xmpp::{
+	Element,
+	parsers::{
+		disco::{DiscoInfoQuery, DiscoInfoResult, Feature},
+		iq::{Iq, IqType},
+		muc::Muc,
+		ping::Ping,
+		presence::{Presence, Type as PresenceType},
+		stanza_error::{DefinedCondition, ErrorType, StanzaError},
+	},
 };
 
 #[tokio::test]

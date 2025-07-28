@@ -25,16 +25,19 @@ use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
 use futures::stream::StreamExt;
+use jid::{BareJid, Jid};
 use log::{debug, error};
-use xmpp_parsers::{
-	disco::{DiscoInfoQuery, DiscoInfoResult, Feature, Identity},
-	iq::{Iq, IqType},
-	message::Message,
-	ns,
-	ping::Ping,
-	presence::Presence,
-	stanza_error::{DefinedCondition, ErrorType, StanzaError},
-	BareJid, Element, Jid,
+use tokio_xmpp::{
+	Element,
+	parsers::{
+		disco::{DiscoInfoQuery, DiscoInfoResult, Feature, Identity},
+		iq::{Iq, IqType},
+		message::Message,
+		ns,
+		ping::Ping,
+		presence::Presence,
+		stanza_error::{DefinedCondition, ErrorType, StanzaError},
+	},
 };
 
 async fn handle_iq_disco<C: ComponentTrait>(

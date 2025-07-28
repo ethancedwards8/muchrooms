@@ -22,15 +22,15 @@ use crate::session::Session;
 use std::collections::HashMap;
 use std::ops::ControlFlow;
 
+use jid::{BareJid, FullJid};
 use log::debug;
-use xmpp_parsers::{
+use tokio_xmpp::parsers::{
 	muc::{
-		user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
 		Muc, MucUser,
+		user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
 	},
 	presence::{Presence, Type as PresenceType},
 	stanza_error::{DefinedCondition, ErrorType, StanzaError},
-	BareJid, FullJid,
 };
 
 pub async fn handle_presence<C: ComponentTrait>(
@@ -126,18 +126,22 @@ async fn handle_presence_full_available<C: ComponentTrait>(
 				let error = Presence::new(PresenceType::Unavailable)
 					.with_from(participant)
 					.with_to(realjid)
-					.with_payloads(vec![MucUser {
-						status: vec![
-							MucStatus::SelfPresence,
-							MucStatus::Kicked,
-							MucStatus::ServiceErrorKick,
-						],
-						items: {
-							vec![MucItem::new(Affiliation::None, Role::None)
-								.with_reason("You are not in the room.")]
-						},
-					}
-					.into()]);
+					.with_payloads(vec![
+						MucUser {
+							status: vec![
+								MucStatus::SelfPresence,
+								MucStatus::Kicked,
+								MucStatus::ServiceErrorKick,
+							],
+							items: {
+								vec![
+									MucItem::new(Affiliation::None, Role::None)
+										.with_reason("You are not in the room."),
+								]
+							},
+						}
+						.into(),
+					]);
 				component.send_stanza(error).await?
 			}
 
@@ -177,13 +181,15 @@ async fn handle_presence_full_unavailable<C: ComponentTrait>(
 	let error = Presence::new(PresenceType::Error)
 		.with_from(participant.clone())
 		.with_to(realjid.clone())
-		.with_payloads(vec![StanzaError::new(
-			ErrorType::Cancel,
-			DefinedCondition::ServiceUnavailable,
-			"en",
-			"Occupant does not exist",
-		)
-		.into()]);
+		.with_payloads(vec![
+			StanzaError::new(
+				ErrorType::Cancel,
+				DefinedCondition::ServiceUnavailable,
+				"en",
+				"Occupant does not exist",
+			)
+			.into(),
+		]);
 	if let Some(mut room) = rooms.remove(&roomjid) {
 		match room.remove_session(component, presence.clone()).await {
 			Ok(()) => (),

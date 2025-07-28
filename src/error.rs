@@ -18,8 +18,9 @@ use crate::session::Session;
 use std::error::Error as StdError;
 use std::fmt;
 
+use jid::{Error as JidParseError, Jid};
 use tokio_xmpp::Error as TokioXMPPError;
-use xmpp_parsers::{Error as ParserError, Jid, JidParseError};
+use tokio_xmpp::parsers::Error as ParserError;
 
 #[derive(Debug)]
 pub enum Error {

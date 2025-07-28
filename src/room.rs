@@ -22,17 +22,17 @@ use crate::session::{Nick, Session};
 use std::collections::BTreeMap;
 
 use chrono::{FixedOffset, Utc};
+use jid::{BareJid, Jid};
 use log::debug;
-use xmpp_parsers::{
+use tokio_xmpp::parsers::{
 	date::DateTime,
 	delay::Delay,
 	message::{Message, MessageType, Subject},
 	muc::{
-		user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
 		MucUser,
+		user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
 	},
 	presence::{Presence, Type as PresenceType},
-	BareJid, Jid,
 };
 
 #[derive(Debug, PartialEq, Eq)]
@@ -88,11 +88,13 @@ impl Room {
 			PresenceType::None
 		})
 		.with_to(Jid::Full(own_session.real().clone()))
-		.with_payloads(vec![MucUser {
-			status: Vec::new(),
-			items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-		}
-		.into()]);
+		.with_payloads(vec![
+			MucUser {
+				status: Vec::new(),
+				items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+			}
+			.into(),
+		]);
 
 		// New participant to all other sessions
 		let mut presence_to_old = Presence::new(if leave {
@@ -101,31 +103,33 @@ impl Room {
 			PresenceType::None
 		})
 		.with_from(Jid::Full(own_occupant.participant.clone()))
-		.with_payloads(vec![MucUser {
-			status: {
-				#[allow(clippy::redundant_pattern_matching)]
-				if let Some(_) = with_nick {
-					vec![MucStatus::NewNick]
-				} else {
-					vec![]
-				}
-			},
-			items: vec![{
-				if let Some(newnick) = with_nick {
-					MucItem::new(
-						Affiliation::Owner,
-						if leave { Role::None } else { Role::Moderator },
-					)
-					.with_nick(newnick)
-				} else {
-					MucItem::new(
-						Affiliation::Owner,
-						if leave { Role::None } else { Role::Moderator },
-					)
-				}
-			}],
-		}
-		.into()]);
+		.with_payloads(vec![
+			MucUser {
+				status: {
+					#[allow(clippy::redundant_pattern_matching)]
+					if let Some(_) = with_nick {
+						vec![MucStatus::NewNick]
+					} else {
+						vec![]
+					}
+				},
+				items: vec![{
+					if let Some(newnick) = with_nick {
+						MucItem::new(
+							Affiliation::Owner,
+							if leave { Role::None } else { Role::Moderator },
+						)
+						.with_nick(newnick)
+					} else {
+						MucItem::new(
+							Affiliation::Owner,
+							if leave { Role::None } else { Role::Moderator },
+						)
+					}
+				}],
+			}
+			.into(),
+		]);
 
 		// Populate presence with newly received payloads
 		own_session.fill_presence(&mut presence_to_old);
@@ -163,32 +167,34 @@ impl Room {
 						let presence = presence_to_old
 							.clone()
 							.with_to(Jid::Full(session.real().clone()))
-							.with_payloads(vec![MucUser {
-								status: {
-									#[allow(clippy::redundant_pattern_matching)]
-									if let Some(_) = with_nick {
-										vec![MucStatus::NewNick]
-									} else {
-										vec![]
-									}
-								},
-								items: vec![{
-									if let Some(newnick) = with_nick {
-										MucItem::new(
-											Affiliation::Owner,
-											if leave { Role::None } else { Role::Moderator },
-										)
-										.with_nick(newnick)
-										.with_jid(own_session.real().clone())
-									} else {
-										MucItem::new(
-											Affiliation::Owner,
-											if leave { Role::None } else { Role::Moderator },
-										)
-									}
-								}],
-							}
-							.into()]);
+							.with_payloads(vec![
+								MucUser {
+									status: {
+										#[allow(clippy::redundant_pattern_matching)]
+										if let Some(_) = with_nick {
+											vec![MucStatus::NewNick]
+										} else {
+											vec![]
+										}
+									},
+									items: vec![{
+										if let Some(newnick) = with_nick {
+											MucItem::new(
+												Affiliation::Owner,
+												if leave { Role::None } else { Role::Moderator },
+											)
+											.with_nick(newnick)
+											.with_jid(own_session.real().clone())
+										} else {
+											MucItem::new(
+												Affiliation::Owner,
+												if leave { Role::None } else { Role::Moderator },
+											)
+										}
+									}],
+								}
+								.into(),
+							]);
 						component.send_stanza(presence).await?;
 					} else {
 						component.send_stanza(presence).await?;
@@ -235,11 +241,13 @@ impl Room {
 			let presence = session_presence
 				.clone()
 				.with_to(Jid::Full(session.real().clone()))
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: self_items.clone(),
-				}
-				.into()]);
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: self_items.clone(),
+					}
+					.into(),
+				]);
 			component.send_stanza(presence).await?;
 		}
 
@@ -253,20 +261,22 @@ impl Room {
 			})
 			.with_from(Jid::Full(own_occupant.participant.clone()))
 			.with_to(own_session.real().clone())
-			.with_payloads(vec![MucUser {
-				status: if leave {
-					#[allow(clippy::redundant_pattern_matching)]
-					if let Some(_) = with_nick {
-						vec![MucStatus::SelfPresence, MucStatus::NewNick]
+			.with_payloads(vec![
+				MucUser {
+					status: if leave {
+						#[allow(clippy::redundant_pattern_matching)]
+						if let Some(_) = with_nick {
+							vec![MucStatus::SelfPresence, MucStatus::NewNick]
+						} else {
+							vec![MucStatus::SelfPresence]
+						}
 					} else {
-						vec![MucStatus::SelfPresence]
-					}
-				} else {
-					vec![MucStatus::SelfPresence, MucStatus::AssignedNick]
-				},
-				items: self_items,
-			}
-			.into()]);
+						vec![MucStatus::SelfPresence, MucStatus::AssignedNick]
+					},
+					items: self_items,
+				}
+				.into(),
+			]);
 			component.send_stanza(self_presence).await?;
 		}
 
@@ -296,12 +306,14 @@ impl Room {
 			Subject(self.subject.as_ref().unwrap().0.clone()),
 		);
 		subject.type_ = MessageType::Groupchat;
-		subject.payloads = vec![Delay {
-			from: Some(Jid::Bare(self.jid.clone())),
-			stamp: self.subject.as_ref().unwrap().2.clone(),
-			data: None,
-		}
-		.into()];
+		subject.payloads = vec![
+			Delay {
+				from: Some(Jid::Bare(self.jid.clone())),
+				stamp: self.subject.as_ref().unwrap().2.clone(),
+				data: None,
+			}
+			.into(),
+		];
 		component.send_stanza(subject).await
 	}
 
@@ -462,11 +474,13 @@ impl Room {
 		let presence_join = Presence::new(PresenceType::None)
 			.with_from(Jid::Full(new_session.participant().clone()));
 
-		let presence_join_to_others = presence_join.clone().with_payloads(vec![MucUser {
-			status: vec![],
-			items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-		}
-		.into()]);
+		let presence_join_to_others = presence_join.clone().with_payloads(vec![
+			MucUser {
+				status: vec![],
+				items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+			}
+			.into(),
+		]);
 
 		let occupant = self.get_occupant(&new_session)?;
 		let mucuser = MucUser {
@@ -617,18 +631,21 @@ mod tests {
 	use super::*;
 	use crate::component::TestComponent;
 	use crate::tests::templates::{
-		new_room, LOUISE_BARE, LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART,
+		LOUISE_BARE, LOUISE_FULL1, LOUISE_FULL2, LOUISE_NICK, LOUISE_ROOM1_PART,
 		LOUISE_ROOM1_PART2, ROOM1_BARE, ROSA_FULL1, ROSA_NICK, ROSA_ROOM1_PART, SUGAKO_FULL1,
-		SUGAKO_NICK, SUGAKO_ROOM1_PART,
+		SUGAKO_NICK, SUGAKO_ROOM1_PART, new_room,
 	};
+	use jid::{BareJid, FullJid};
 	use std::str::FromStr;
-	use xmpp_parsers::{
-		muc::{
-			user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
-			MucUser,
+	use tokio_xmpp::{
+		Element,
+		parsers::{
+			muc::{
+				MucUser,
+				user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
+			},
+			presence::{Presence, Type as PresenceType},
 		},
-		presence::{Presence, Type as PresenceType},
-		BareJid, Element, FullJid,
 	};
 
 	#[tokio::test]
@@ -690,33 +707,39 @@ mod tests {
 			Presence::new(PresenceType::None)
 				.with_from(participant1.clone())
 				.with_to(realjid3.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::None)
 				.with_from(participant2.clone())
 				.with_to(realjid3.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::None)
 				.with_from(participant3.clone())
 				.with_to(realjid3.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-					items: vec![self_item.clone()],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
+						items: vec![self_item.clone()],
+					}
+					.into(),
+				]),
 		);
 
 		room.broadcast_presence(
@@ -783,22 +806,26 @@ mod tests {
 			Presence::new(PresenceType::None)
 				.with_from(participant3.clone())
 				.with_to(realjid1.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::None)
 				.with_from(participant3.clone())
 				.with_to(realjid2.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					}
+					.into(),
+				]),
 		);
 
 		room.broadcast_presence(
@@ -871,55 +898,65 @@ mod tests {
 			Presence::new(PresenceType::None)
 				.with_from(participant1.clone())
 				.with_to(realjid3.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::None)
 				.with_from(participant3.clone())
 				.with_to(realjid1.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::None)
 				.with_from(participant2.clone())
 				.with_to(realjid3.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::None)
 				.with_from(participant3.clone())
 				.with_to(realjid2.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::None)
 				.with_from(participant3.clone())
 				.with_to(realjid3.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
-					items: vec![self_item],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
+						items: vec![self_item],
+					}
+					.into(),
+				]),
 		);
 
 		room.broadcast_presence(
@@ -978,35 +1015,42 @@ mod tests {
 			Presence::new(PresenceType::Unavailable)
 				.with_from(ROSA_ROOM1_PART.clone())
 				.with_to(LOUISE_FULL1.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::None)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::Unavailable)
 				.with_from(ROSA_ROOM1_PART.clone())
 				.with_to(SUGAKO_FULL1.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![],
-					items: vec![MucItem::new(Affiliation::Owner, Role::None)],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![],
+						items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+					}
+					.into(),
+				]),
 		);
 
 		component.expect(
 			Presence::new(PresenceType::Unavailable)
 				.with_from(ROSA_ROOM1_PART.clone())
 				.with_to(ROSA_FULL1.clone())
-				.with_payloads(vec![MucUser {
-					status: vec![MucStatus::SelfPresence],
-					items: vec![
-						MucItem::new(Affiliation::Owner, Role::None).with_jid(ROSA_FULL1.clone())
-					],
-				}
-				.into()]),
+				.with_payloads(vec![
+					MucUser {
+						status: vec![MucStatus::SelfPresence],
+						items: vec![
+							MucItem::new(Affiliation::Owner, Role::None)
+								.with_jid(ROSA_FULL1.clone()),
+						],
+					}
+					.into(),
+				]),
 		);
 
 		let presence_leave = PresenceFull::try_from(

@@ -14,9 +14,10 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 use crate::error::Error;
+use jid::Jid;
 use std::convert::TryFrom;
 use std::ops::{Deref, DerefMut};
-use xmpp_parsers::{presence::Presence, Jid};
+use tokio_xmpp::parsers::presence::Presence;
 
 /// Presence that has a FullJid as destination (to).
 #[derive(Debug, Clone, PartialEq)]

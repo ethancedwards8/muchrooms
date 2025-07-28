@@ -19,7 +19,7 @@ use crate::session::{Nick, Session};
 
 use std::iter::IntoIterator;
 
-use xmpp_parsers::{BareJid, FullJid, Jid};
+use jid::{BareJid, FullJid, Jid};
 
 /// An occupant in a room. May contain multiple sessions (Multi-Session Nicks)
 #[derive(Debug, Clone, PartialEq)]
@@ -138,10 +138,10 @@ impl Occupant {
 mod tests {
 	use super::*;
 	use crate::tests::templates::{LOUISE_FULL1, LOUISE_FULL2, LOUISE_ROOM1_PART};
-	use xmpp_parsers::{
+	use tokio_xmpp::parsers::{
 		muc::{
-			user::{Affiliation, Item as MucItem, Role},
 			Muc, MucUser,
+			user::{Affiliation, Item as MucItem, Role},
 		},
 		presence::{Presence, Show as PresenceShow, Type as PresenceType},
 	};

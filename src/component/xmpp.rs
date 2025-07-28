@@ -22,10 +22,9 @@ use std::pin::Pin;
 use std::task::Context;
 
 use async_trait::async_trait;
-use futures::{task::Poll, Stream};
+use futures::{Stream, task::Poll};
 use log::debug;
-use tokio_xmpp::Component as TokioXMPPComponent;
-use xmpp_parsers::Element;
+use tokio_xmpp::{Component as TokioXMPPComponent, Element};
 
 pub struct Component(TokioXMPPComponent);
 

@@ -26,15 +26,19 @@ use std::thread;
 
 use async_trait::async_trait;
 use diff;
-use futures::{task::Poll, Stream};
+use futures::{Stream, task::Poll};
+use jid::Jid;
 use log::debug;
 use syntect::{
 	easy::HighlightLines,
 	highlighting::{Style, ThemeSet},
 	parsing::SyntaxSet,
-	util::{as_24_bit_terminal_escaped, LinesWithEndings},
+	util::{LinesWithEndings, as_24_bit_terminal_escaped},
 };
-use xmpp_parsers::{iq::Iq, message::Message, presence::Presence, Element, Jid};
+use tokio_xmpp::{
+	Element,
+	parsers::{iq::Iq, message::Message, presence::Presence},
+};
 
 enum Expect {
 	/// Simple Element

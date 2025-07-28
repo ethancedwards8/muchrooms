@@ -16,7 +16,8 @@
 use crate::error::Error;
 use crate::presence::PresenceFull;
 
-use xmpp_parsers::{presence::Presence, Element, FullJid, Jid};
+use jid::{FullJid, Jid};
+use tokio_xmpp::{Element, parsers::presence::Presence};
 
 pub type Nick = String;
 
@@ -46,14 +47,14 @@ impl Session {
 
 	pub fn real(&self) -> &FullJid {
 		match &self.presence.from {
-			Some(Jid::Full(full)) => full,
+			Some(Jid::Full(full)) => &full,
 			_ => unreachable!(),
 		}
 	}
 
 	pub fn participant(&self) -> &FullJid {
 		match &self.presence.to {
-			Some(Jid::Full(full)) => full,
+			Some(Jid::Full(full)) => &full,
 			_ => unreachable!(),
 		}
 	}
@@ -99,12 +100,12 @@ mod tests {
 	use super::*;
 	use crate::tests::templates::{LOUISE_FULL1, LOUISE_ROOM1_PART};
 	use chrono::{FixedOffset, Utc};
-	use xmpp_parsers::{
+	use jid::Jid;
+	use tokio_xmpp::parsers::{
 		date::DateTime,
 		idle::Idle,
 		muc::{Muc, MucUser},
 		presence::{Presence, Type as PresenceType},
-		Jid,
 	};
 
 	#[test]
