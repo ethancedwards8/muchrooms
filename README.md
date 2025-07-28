@@ -1,9 +1,7 @@
 # Muchrooms
 
-This is a MUC component implementation in Rust.
-
-The primary goal was to be able to write gaming chat rooms for the online
-(board) games, but it is growing into a more complete implementation.
+This is an XMPP group chat component implementation in Rust. Its goal is to
+implement MUC (XEP-0045) and GC3 (currently being written).
 
 The name is pronounced “mushrooms”.
 
@@ -73,5 +71,14 @@ file.
 
 ## To Think About
 
+### Pseudonimity
+
 https://logs.xmpp.org/xsf/2023-01-05?p=h#2023-01-05-fe0286ff34b3de39
 > A MUC could pretend to be non-anon and give out burner JIDs at a companion service
+
+### Moderation
+
+> +mz makes all messages in a channel get redirected to ops only, and other users don't see them
+> it's very useful for e.g. abuse reporting channels
+
+- Shadowbans
