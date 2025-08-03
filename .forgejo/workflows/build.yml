@@ -1,0 +1,51 @@
+# vim: set et ts=2 sts=2 sw=2:
+
+name: 'Build'
+run-name: 'Building muchrooms'
+on:
+  workflow_dispatch:
+  push:
+
+env:
+  RUST_BACKTRACE: "full"
+  RUSTFLAGS: " -D warnings"
+
+jobs:
+  lint:
+    runs-on: 'docker'
+    container:
+      image: 'rust:alpine'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rustfmt
+        run: |
+          rustup update
+          rustup component add rustfmt
+          cargo fmt --version
+          cargo fmt --check
+
+  test-stable:
+    needs: [lint]
+    runs-on: 'docker'
+    container:
+      image: 'rust:alpine'
+    steps:
+      - run: apk update; apk add pkgconf musl-dev libressl-dev
+      - uses: actions/checkout@v4
+      - name:  Print versions
+        run: rustc --version; cargo --version
+      - name: Run tests
+        run: cargo test --verbose
+
+  test-nightly:
+    needs: [lint]
+    runs-on: 'docker'
+    container:
+      image: 'rustlang/rust:nightly-alpine'
+    steps:
+      - run: apk update; apk add pkgconf musl-dev libressl-dev
+      - uses: actions/checkout@v4
+      - name:  Print versions
+        run: rustc --version; cargo --version
+      - name: Run tests
+        run: cargo test --verbose
