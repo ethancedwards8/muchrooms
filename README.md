@@ -10,6 +10,24 @@ The name is pronounced “mushrooms”.
 This project is available under the AGPL-3.0-or-later license. See the LICENSE
 file.
 
+## Community
+
+You can find the XMPP chatroom at xmpp:muchrooms@xmpp.rs?join (requires an
+XMPP client).
+
+We are using the [JoinJabber Code of
+Conduct](https://joinjabber.org/about/community/codeofconduct/) for the
+well-being of the community. Please refer to it in case of a conflict in any
+of the muchrooms venues (channel, forge, etc.).
+
+The mediation team is currently composed of:
+- xmpp:pep@bouah.net (xmpp, and mail)
+
+## Contributing
+
+[Contributing guidelines](CONTRIBUTING.md) are available, please do read them
+before committing to help on the project.
+
 ## Checklist
 
 ### XMPP
