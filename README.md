@@ -12,8 +12,8 @@ file.
 
 ## Community
 
-You can find the XMPP chatroom at xmpp:muchrooms@xmpp.rs?join (requires an
-XMPP client).
+You can find the XMPP chatroom at [muchrooms@xmpp.rs](xmpp:muchrooms@xmpp.rs?join)
+(requires an XMPP client).
 
 We are using the [JoinJabber Code of
 Conduct](https://joinjabber.org/about/community/codeofconduct/) for the
@@ -21,7 +21,7 @@ well-being of the community. Please refer to it in case of a conflict in any
 of the muchrooms venues (channel, forge, etc.).
 
 The mediation team is currently composed of:
-- xmpp:pep@bouah.net (xmpp, and mail)
+- [pep@bouah.net](xmpp:pep@bouah.net) (xmpp, and mail)
 
 ## Contributing
 
