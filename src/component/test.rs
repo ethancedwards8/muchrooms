@@ -25,15 +25,8 @@ use std::task::Context;
 use std::thread;
 
 use async_trait::async_trait;
-use diff;
 use futures::{Stream, task::Poll};
 use log::debug;
-use syntect::{
-	easy::HighlightLines,
-	highlighting::{Style, ThemeSet},
-	parsing::SyntaxSet,
-	util::{LinesWithEndings, as_24_bit_terminal_escaped},
-};
 use tokio_xmpp::{
 	PrintRawXml, Stanza,
 	jid::Jid,
@@ -222,107 +215,6 @@ impl Component {
 		desc: S,
 	) {
 		self.add_expect(stream, Expect::Presence(Box::new(callback), desc.into()))
-	}
-
-	fn hl<S: Into<String>>(element: S) -> String {
-		let ps = SyntaxSet::load_defaults_newlines();
-		let syntax = ps.find_syntax_by_extension("xml").unwrap();
-		let ts = ThemeSet::load_defaults();
-
-		let mut buf = String::new();
-		let mut h = HighlightLines::new(syntax, &ts.themes["Solarized (dark)"]);
-		for line in LinesWithEndings::from(&element.into()) {
-			let ranges: Vec<(Style, &str)> = h.highlight_line(line, &ps).unwrap();
-			let escaped = as_24_bit_terminal_escaped(&ranges[..], false);
-			buf.push_str(escaped.as_str());
-		}
-		buf.push_str("\x1b[0m");
-		buf
-	}
-
-	fn compare_hl(expected: &str, actual: &str) -> String {
-		let hl_expected = Component::hl(expected);
-		let hl_actual = Component::hl(actual);
-
-		if expected == actual {
-			return format!(
-				"\nexpected: `{}`\n  \x1b[32mactual\x1b[0m: `{}`\n",
-				hl_expected, hl_actual
-			);
-		}
-
-		let mut buf_expected = String::new();
-		let mut buf_actual = String::new();
-		let mut last_color: Option<String> = None;
-		let mut color_start = false;
-		let mut color_added = false;
-		let mut clear_bg = false;
-		for diff in diff::chars(&hl_expected, &hl_actual) {
-			match diff {
-				diff::Result::Both(l, r) => {
-					if clear_bg {
-						buf_expected.push_str("\x1b[49m");
-						buf_actual.push_str("\x1b[49m");
-						clear_bg = false;
-					}
-
-					if l == '\x1b' {
-						last_color = Some(String::from(l));
-						color_start = true;
-					} else if color_start {
-						if l == 'm' {
-							color_start = false;
-						}
-
-						last_color = last_color.clone().map(|mut c| {
-							c.push(l);
-							c
-						});
-					}
-
-					buf_expected.push(l);
-					buf_actual.push(r);
-				}
-				ref result @ diff::Result::Left(ref c)
-				| ref result @ diff::Result::Right(ref c) => {
-					clear_bg = true;
-
-					if *c == '\x1b' {
-						last_color = Some(String::from(*c));
-						color_start = true;
-						color_added = false;
-					} else if color_start {
-						last_color = last_color.clone().map(|mut color| {
-							color.push(*c);
-							color
-						});
-					}
-
-					if !color_added
-						&& !color_start && let Some(ref color) = last_color
-					{
-						// Change background
-						buf_expected.push_str(format!("{}{}", color, "\x1b[48;5;8m").as_str());
-						color_added = true;
-					}
-
-					if color_start && *c == 'm' {
-						color_start = false;
-					}
-
-					match result {
-						diff::Result::Left(_) => buf_expected.push(*c),
-						diff::Result::Right(_) => buf_actual.push(*c),
-						_ => unreachable!(),
-					}
-				}
-			}
-		}
-
-		format!(
-			"\nexpected: `{}`\n  \x1b[31mactual\x1b[0m: `{}`\n",
-			buf_expected, buf_actual
-		)
 	}
 
 	fn send_stanza_inner<S: Into<Stanza> + Send>(&mut self, st: S) -> Result<(), Error> {
