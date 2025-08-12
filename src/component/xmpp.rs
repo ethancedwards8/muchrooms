@@ -24,12 +24,16 @@ use std::task::Context;
 use async_trait::async_trait;
 use futures::{Stream, task::Poll};
 use log::debug;
-use tokio_xmpp::{Component as TokioXMPPComponent, Element};
+use tokio_xmpp::{
+	Component as TokioXmppComponent, PrintRawXml, Stanza,
+	connect::{DnsConfig, TcpServerConnector},
+	xmlstream::Timeouts,
+};
 
-pub struct Component(TokioXMPPComponent);
+pub struct Component(TokioXmppComponent<TcpServerConnector>);
 
 impl Stream for Component {
-	type Item = Element;
+	type Item = Stanza;
 
 	fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context) -> Poll<Option<Self::Item>> {
 		Pin::new(&mut self.0).poll_next(cx)
@@ -38,42 +42,43 @@ impl Stream for Component {
 
 #[async_trait]
 impl ComponentTrait for Component {
-	async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
-		let el: Element = el.into();
-		debug!("SEND: {}", String::from(&el));
-		self.0.send_stanza(el).await?;
+	async fn send_stanza<S: Into<Stanza> + Send>(&mut self, st: S) -> Result<(), Error> {
+		let st: Stanza = st.into();
+		debug!("SEND: {}", PrintRawXml(&st));
+		self.0.send_stanza(st).await?;
 		Ok(())
 	}
 }
 
 #[async_trait]
 impl ComponentTrait for &mut Component {
-	async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
-		let el: Element = el.into();
-		debug!("SEND: {}", String::from(&el));
-		self.0.send_stanza(el).await?;
+	async fn send_stanza<S: Into<Stanza> + Send>(&mut self, st: S) -> Result<(), Error> {
+		let st: Stanza = st.into();
+		debug!("SEND: {}", PrintRawXml(&st));
+		self.0.send_stanza(st).await?;
 		Ok(())
 	}
 }
 
 impl Deref for Component {
-	type Target = TokioXMPPComponent;
+	type Target = TokioXmppComponent<TcpServerConnector>;
 
-	fn deref(&self) -> &TokioXMPPComponent {
+	fn deref(&self) -> &TokioXmppComponent<TcpServerConnector> {
 		&self.0
 	}
 }
 
 impl DerefMut for Component {
-	fn deref_mut(&mut self) -> &mut TokioXMPPComponent {
+	fn deref_mut(&mut self) -> &mut TokioXmppComponent<TcpServerConnector> {
 		&mut self.0
 	}
 }
 
 impl Component {
-	pub async fn new(jid: &str, password: &str, server: &str, port: u16) -> Result<Self, Error> {
+	pub async fn new(jid: &str, password: &str) -> Result<Self, Error> {
+		let config = DnsConfig::no_srv("127.0.0.1", 5347);
 		Ok(Component(
-			TokioXMPPComponent::new(jid, password, server, port).await?,
+			TokioXmppComponent::new_plaintext(jid, password, config, Timeouts::tight()).await?,
 		))
 	}
 }

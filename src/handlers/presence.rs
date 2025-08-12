@@ -22,9 +22,9 @@ use crate::session::Session;
 use std::collections::HashMap;
 use std::ops::ControlFlow;
 
-use jid::{BareJid, FullJid};
 use log::debug;
 use tokio_xmpp::parsers::{
+	jid::{BareJid, FullJid},
 	muc::{
 		Muc, MucUser,
 		user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
@@ -139,6 +139,8 @@ async fn handle_presence_full_available<C: ComponentTrait>(
 										.with_reason("You are not in the room."),
 								]
 							},
+							decline: None,
+							invite: None,
 						}
 						.into(),
 					]);

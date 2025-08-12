@@ -22,12 +22,12 @@ use crate::session::{Nick, Session};
 use std::collections::BTreeMap;
 
 use chrono::{FixedOffset, Utc};
-use jid::{BareJid, Jid};
 use log::debug;
 use tokio_xmpp::parsers::{
 	date::DateTime,
 	delay::Delay,
-	message::{Message, MessageType, Subject},
+	jid::{BareJid, FullJid, Jid},
+	message::{Lang, Message, MessageType},
 	muc::{
 		MucUser,
 		user::{Affiliation, Item as MucItem, Role, Status as MucStatus},
@@ -87,11 +87,13 @@ impl Room {
 		} else {
 			PresenceType::None
 		})
-		.with_to(Jid::Full(own_session.real().clone()))
+		.with_to(FullJid::from(own_session.real().clone()))
 		.with_payloads(vec![
 			MucUser {
 				status: Vec::new(),
 				items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+				decline: None,
+				invite: None,
 			}
 			.into(),
 		]);
@@ -102,7 +104,7 @@ impl Room {
 		} else {
 			PresenceType::None
 		})
-		.with_from(Jid::Full(own_occupant.participant.clone()))
+		.with_from(FullJid::from(own_occupant.participant.clone()))
 		.with_payloads(vec![
 			MucUser {
 				status: {
@@ -127,6 +129,8 @@ impl Room {
 						)
 					}
 				}],
+				decline: None,
+				invite: None,
 			}
 			.into(),
 		]);
@@ -143,7 +147,7 @@ impl Room {
 				// Send presences from others to participant.
 				let presence = presence_to_new
 					.clone()
-					.with_from(Jid::Full(other.participant.clone()));
+					.with_from(FullJid::from(other.participant.clone()));
 				component.send_stanza(presence).await?;
 			}
 			if update || leave {
@@ -161,12 +165,12 @@ impl Room {
 
 					let presence = presence_to_old
 						.clone()
-						.with_to(Jid::Full(session.real().clone()));
+						.with_to(FullJid::from(session.real().clone()));
 
 					if other.real == own_occupant.real {
 						let presence = presence_to_old
 							.clone()
-							.with_to(Jid::Full(session.real().clone()))
+							.with_to(FullJid::from(session.real().clone()))
 							.with_payloads(vec![
 								MucUser {
 									status: {
@@ -192,6 +196,8 @@ impl Room {
 											)
 										}
 									}],
+									decline: None,
+									invite: None,
 								}
 								.into(),
 							]);
@@ -232,7 +238,7 @@ impl Room {
 		} else {
 			PresenceType::None
 		})
-		.with_from(Jid::Full(own_occupant.participant.clone()));
+		.with_from(FullJid::from(own_occupant.participant.clone()));
 
 		for session in own_occupant.iter() {
 			if session == &own_session {
@@ -240,11 +246,13 @@ impl Room {
 			}
 			let presence = session_presence
 				.clone()
-				.with_to(Jid::Full(session.real().clone()))
+				.with_to(FullJid::from(session.real().clone()))
 				.with_payloads(vec![
 					MucUser {
 						status: vec![],
 						items: self_items.clone(),
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]);
@@ -259,7 +267,7 @@ impl Room {
 			} else {
 				PresenceType::None
 			})
-			.with_from(Jid::Full(own_occupant.participant.clone()))
+			.with_from(FullJid::from(own_occupant.participant.clone()))
 			.with_to(own_session.real().clone())
 			.with_payloads(vec![
 				MucUser {
@@ -274,6 +282,8 @@ impl Room {
 						vec![MucStatus::SelfPresence, MucStatus::AssignedNick]
 					},
 					items: self_items,
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]);
@@ -297,24 +307,25 @@ impl Room {
 			self.subject = Some((subject, setter, stamp));
 		}
 
-		let mut subject = Message::new(Some(Jid::Full(session.real().clone())));
-		subject.from = Some(Jid::Full(
+		let recipient: Jid = FullJid::from(session.real().clone()).into();
+		let mut subjectmsg = Message::new(Some(recipient));
+		subjectmsg.from = Some(Jid::from(
 			self.subject.as_ref().unwrap().1.participant.clone(),
 		));
-		subject.subjects.insert(
-			String::from("en"),
-			Subject(self.subject.as_ref().unwrap().0.clone()),
+		subjectmsg.subjects.insert(
+			Lang(String::from("en")),
+			self.subject.as_ref().unwrap().0.clone(),
 		);
-		subject.type_ = MessageType::Groupchat;
-		subject.payloads = vec![
+		subjectmsg.type_ = MessageType::Groupchat;
+		subjectmsg.payloads = vec![
 			Delay {
-				from: Some(Jid::Bare(self.jid.clone())),
+				from: Some(BareJid::from(self.jid.clone()).into()),
 				stamp: self.subject.as_ref().unwrap().2.clone(),
 				data: None,
 			}
 			.into(),
 		];
-		component.send_stanza(subject).await
+		component.send_stanza(subjectmsg).await
 	}
 
 	pub async fn add_session<C: ComponentTrait>(
@@ -323,7 +334,7 @@ impl Room {
 		presence: PresenceFull,
 	) -> Result<(), Error> {
 		let new_session = Session::try_from(presence)?;
-		let new_nick = new_session.participant().resource_str().to_string();
+		let new_nick = new_session.participant().resource().to_string();
 		let realjid = new_session.real().clone();
 
 		// Ensure nick isn't already assigned
@@ -419,13 +430,13 @@ impl Room {
 		joined_session: Session,
 		new_session: Session,
 	) -> Result<(), Error> {
-		let oldnick = joined_session.participant().resource_str();
-		let newnick = new_session.participant().resource_str();
+		let oldnick = joined_session.participant().resource().to_string();
+		let newnick = new_session.participant().resource().to_string();
 		let bare = BareJid::from(new_session.real().to_bare());
 
 		let mut merge = false;
 		for (nick, occupant) in self.occupants.iter_mut() {
-			if nick == newnick {
+			if *nick == newnick {
 				if occupant.real != bare {
 					return Err(Error::NickAlreadyAssigned(String::from(newnick)));
 				} else {
@@ -442,7 +453,7 @@ impl Room {
 			self.get_occupant(&joined_session)?,
 			joined_session.presence.clone(),
 			BroadcastPresence::Leave,
-			Some(&String::from(newnick)),
+			Some(&String::from(newnick.clone())),
 		)
 		.await?;
 
@@ -451,7 +462,7 @@ impl Room {
 			Ok(occupant) => {
 				occupant.remove_session(joined_session.presence.clone())?;
 				if occupant.iter().len() == 0 {
-					let _ = self.occupants.remove(oldnick);
+					let _ = self.occupants.remove(&oldnick);
 				}
 			}
 			_ => unreachable!(),
@@ -472,12 +483,14 @@ impl Room {
 		// Send available for new session to everyone
 
 		let presence_join = Presence::new(PresenceType::None)
-			.with_from(Jid::Full(new_session.participant().clone()));
+			.with_from(FullJid::from(new_session.participant().clone()));
 
 		let presence_join_to_others = presence_join.clone().with_payloads(vec![
 			MucUser {
 				status: vec![],
 				items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+				decline: None,
+				invite: None,
 			}
 			.into(),
 		]);
@@ -494,12 +507,14 @@ impl Room {
 					})
 					.collect::<Vec<_>>()
 			},
+			decline: None,
+			invite: None,
 		};
 
 		for (nick, occupant) in self.occupants.iter() {
 			for session in occupant.iter() {
 				// Self occupant
-				if nick == newnick {
+				if *nick == newnick {
 					if session.real() == new_session.real() {
 						// Self session
 						let mut mucuser = mucuser.clone();
@@ -509,7 +524,7 @@ impl Room {
 							.send_stanza(
 								presence_join
 									.clone()
-									.with_to(Jid::Full(session.real().clone()))
+									.with_to(FullJid::from(session.real().clone()))
 									.with_payloads(vec![mucuser.clone().into()]),
 							)
 							.await?;
@@ -519,7 +534,7 @@ impl Room {
 							.send_stanza(
 								presence_join
 									.clone()
-									.with_to(Jid::Full(session.real().clone()))
+									.with_to(FullJid::from(session.real().clone()))
 									.with_payloads(vec![mucuser.clone().into()]),
 							)
 							.await?;
@@ -530,7 +545,7 @@ impl Room {
 						.send_stanza(
 							presence_join_to_others
 								.clone()
-								.with_to(Jid::Full(session.real().clone())),
+								.with_to(FullJid::from(session.real().clone())),
 						)
 						.await?;
 				}
@@ -547,8 +562,8 @@ impl Room {
 	) -> Result<(), Error> {
 		let session = Session::try_from(presence)?;
 		// If occupant doesn't exist, ignore.
-		let nick = session.participant().resource_str();
-		if let Some(mut occupant) = self.occupants.remove(nick) {
+		let nick = session.participant().resource().to_string();
+		if let Some(mut occupant) = self.occupants.remove(&nick) {
 			self.broadcast_presence(
 				component,
 				&occupant,
@@ -562,7 +577,7 @@ impl Room {
 			if occupant.iter().len() > 0 {
 				let _ = self
 					.occupants
-					.insert(session.participant().resource_str().to_string(), occupant);
+					.insert(session.participant().resource().to_string(), occupant);
 			}
 		} else {
 			// TODO: Error
@@ -607,7 +622,7 @@ impl Room {
 	pub fn get_mut_occupant(&mut self, session: &Session) -> Result<&mut Occupant, Error> {
 		if let Some(occupant) = self
 			.occupants
-			.get_mut(&session.participant().resource_str().to_string())
+			.get_mut(&session.participant().resource().to_string())
 		{
 			if occupant.contains(session.real()) {
 				Ok(occupant)
@@ -616,7 +631,7 @@ impl Room {
 			}
 		} else {
 			Err(Error::ParticipantNotFound(
-				session.participant().resource_str().to_string(),
+				session.participant().resource().to_string(),
 			))
 		}
 	}
@@ -635,10 +650,11 @@ mod tests {
 		LOUISE_ROOM1_PART2, ROOM1_BARE, ROSA_FULL1, ROSA_NICK, ROSA_ROOM1_PART, SUGAKO_FULL1,
 		SUGAKO_NICK, SUGAKO_ROOM1_PART, new_room,
 	};
-	use jid::{BareJid, FullJid};
 	use std::str::FromStr;
 	use tokio_xmpp::{
-		Element,
+		Stanza,
+		jid::{BareJid, FullJid},
+		minidom::Element,
 		parsers::{
 			muc::{
 				MucUser,
@@ -683,16 +699,16 @@ mod tests {
 
 		room.occupants = BTreeMap::new();
 		room.occupants.insert(
-			participant1.resource_str().to_string(),
+			participant1.resource().to_string(),
 			Occupant::new(presence1).unwrap(),
 		);
 		room.occupants.insert(
-			participant2.resource_str().to_string(),
+			participant2.resource().to_string(),
 			Occupant::new(presence2).unwrap(),
 		);
 		let occupant3 = Occupant::new(presence3.clone()).unwrap();
 		room.occupants
-			.insert(participant3.resource_str().to_string(), occupant3.clone());
+			.insert(participant3.resource().to_string(), occupant3.clone());
 
 		let self_item = MucItem::try_from(
             r#"<item xmlns="http://jabber.org/protocol/muc#user" affiliation="owner" role="moderator" jid="bar@qxx/foo"/>"#
@@ -701,7 +717,7 @@ mod tests {
             ).unwrap();
 
 		// BroadcastPresence::Resync
-		let mut component = TestComponent::new(vec![]);
+		let mut component = TestComponent::new::<Stanza>(vec![]);
 
 		component.expect(
 			Presence::new(PresenceType::None)
@@ -711,6 +727,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -724,6 +742,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -737,6 +757,8 @@ mod tests {
 					MucUser {
 						status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
 						items: vec![self_item.clone()],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -788,19 +810,19 @@ mod tests {
 
 		room.occupants = BTreeMap::new();
 		room.occupants.insert(
-			participant1.resource_str().to_string(),
+			participant1.resource().to_string(),
 			Occupant::new(presence1).unwrap(),
 		);
 		room.occupants.insert(
-			participant2.resource_str().to_string(),
+			participant2.resource().to_string(),
 			Occupant::new(presence2).unwrap(),
 		);
 		let occupant3 = Occupant::new(presence3.clone()).unwrap();
 		room.occupants
-			.insert(participant3.resource_str().to_string(), occupant3.clone());
+			.insert(participant3.resource().to_string(), occupant3.clone());
 
 		// BroadcastPresence::Update
-		let mut component = TestComponent::new(vec![]);
+		let mut component = TestComponent::new::<Stanza>(vec![]);
 
 		component.expect(
 			Presence::new(PresenceType::None)
@@ -810,6 +832,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -823,6 +847,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -874,16 +900,16 @@ mod tests {
 
 		room.occupants = BTreeMap::new();
 		room.occupants.insert(
-			participant1.resource_str().to_string(),
+			participant1.resource().to_string(),
 			Occupant::new(presence1.clone()).unwrap(),
 		);
 		room.occupants.insert(
-			participant2.resource_str().to_string(),
+			participant2.resource().to_string(),
 			Occupant::new(presence2.clone()).unwrap(),
 		);
 		let occupant3 = Occupant::new(presence3.clone()).unwrap();
 		room.occupants
-			.insert(participant3.resource_str().to_string(), occupant3.clone());
+			.insert(participant3.resource().to_string(), occupant3.clone());
 
 		let self_item = MucItem::try_from(
             r#"<item xmlns="http://jabber.org/protocol/muc#user" affiliation="owner" role="moderator" jid="bar@qxx/foo"/>"#
@@ -892,7 +918,7 @@ mod tests {
             ).unwrap();
 
 		// BroadcastPresence::Join
-		let mut component = TestComponent::new(vec![]);
+		let mut component = TestComponent::new::<Stanza>(vec![]);
 
 		component.expect(
 			Presence::new(PresenceType::None)
@@ -902,6 +928,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -915,6 +943,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -928,6 +958,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -941,6 +973,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -954,6 +988,8 @@ mod tests {
 					MucUser {
 						status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
 						items: vec![self_item],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -1009,7 +1045,7 @@ mod tests {
 			.insert(String::from(ROSA_NICK), occupant3.clone());
 
 		// BroadcastPresence::Leave
-		let mut component = TestComponent::new(vec![]);
+		let mut component = TestComponent::new::<Stanza>(vec![]);
 
 		component.expect(
 			Presence::new(PresenceType::Unavailable)
@@ -1019,6 +1055,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -1032,6 +1070,8 @@ mod tests {
 					MucUser {
 						status: vec![],
 						items: vec![MucItem::new(Affiliation::Owner, Role::None)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -1048,6 +1088,8 @@ mod tests {
 							MucItem::new(Affiliation::Owner, Role::None)
 								.with_jid(ROSA_FULL1.clone()),
 						],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),
@@ -1086,8 +1128,8 @@ mod tests {
 
 		let presence1 = PresenceFull::try_from(
 			Presence::new(PresenceType::None)
-				.with_from(Jid::Full(LOUISE_FULL2.clone()))
-				.with_to(Jid::Full(LOUISE_ROOM1_PART2.clone())),
+				.with_from(FullJid::from(LOUISE_FULL2.clone()))
+				.with_to(FullJid::from(LOUISE_ROOM1_PART2.clone())),
 		)
 		.unwrap();
 		let session1 = Session::try_from(presence1).unwrap();
@@ -1100,8 +1142,8 @@ mod tests {
 		let louise_full3 = LOUISE_BARE.clone().with_resource_str("othernick").unwrap();
 		let presence2 = PresenceFull::try_from(
 			Presence::new(PresenceType::None)
-				.with_from(Jid::Full(louise_full3))
-				.with_to(Jid::Full(LOUISE_ROOM1_PART2.clone())),
+				.with_from(FullJid::from(louise_full3))
+				.with_to(FullJid::from(LOUISE_ROOM1_PART2.clone())),
 		)
 		.unwrap();
 		let session2 = Session::try_from(presence2).unwrap();

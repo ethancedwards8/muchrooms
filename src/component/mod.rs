@@ -21,12 +21,12 @@ use crate::error::Error;
 
 use async_trait::async_trait;
 use futures::Stream;
-use tokio_xmpp::Element;
+use tokio_xmpp::Stanza;
 
 // Testable interface
 #[async_trait]
-pub trait ComponentTrait: Stream<Item = Element> + Unpin {
-	async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error>;
+pub trait ComponentTrait: Stream<Item = Stanza> + Unpin {
+	async fn send_stanza<S: Into<Stanza> + Send>(&mut self, st: S) -> Result<(), Error>;
 }
 
 #[cfg(test)]

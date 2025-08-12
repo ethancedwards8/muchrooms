@@ -37,7 +37,7 @@ use std::env::args;
 use std::process::exit;
 
 use log::info;
-use tokio_xmpp::BareJid;
+use tokio_xmpp::jid::BareJid;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
@@ -49,13 +49,11 @@ async fn main() -> Result<(), Error> {
 
 	let jid = &args[1];
 	let passwd = &args[2];
-	let server = "::1";
-	let port = 5347u16;
 
 	#[cfg(not(test))]
 	env_logger::init();
 
-	let mut component = Component::new(jid, passwd, server, port).await.unwrap();
+	let mut component = Component::new(jid, passwd).await.unwrap();
 	info!("Online as {}!", component.jid);
 
 	let mut rooms: HashMap<BareJid, Room> = HashMap::new();

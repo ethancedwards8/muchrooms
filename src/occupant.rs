@@ -19,7 +19,7 @@ use crate::session::{Nick, Session};
 
 use std::iter::IntoIterator;
 
-use jid::{BareJid, FullJid, Jid};
+use tokio_xmpp::jid::{BareJid, FullJid, Jid};
 
 /// An occupant in a room. May contain multiple sessions (Multi-Session Nicks)
 #[derive(Debug, Clone, PartialEq)]
@@ -38,7 +38,7 @@ impl Occupant {
 		let session = Session::try_from(presence)?;
 		Ok(Occupant {
 			real: BareJid::from(session.real().to_bare()),
-			nick: participant.resource_str().to_string(),
+			nick: participant.resource().to_string(),
 			participant,
 			sessions: vec![session],
 		})
@@ -174,6 +174,8 @@ mod tests {
 					MucUser {
 						status: Vec::new(),
 						items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 				]),

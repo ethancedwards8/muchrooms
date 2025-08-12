@@ -17,10 +17,12 @@ use crate::occupant::Occupant;
 use crate::presence::PresenceFull;
 use crate::room::Room;
 use crate::session::Nick;
-use jid::{BareJid, DomainPart, FullJid, NodePart};
 use std::str::FromStr;
 use std::sync::LazyLock;
-use tokio_xmpp::parsers::presence::{Presence, Type as PresenceType};
+use tokio_xmpp::{
+	jid::{BareJid, DomainPart, FullJid, NodePart},
+	parsers::presence::{Presence, Type as PresenceType},
+};
 
 const COMPONENT_DOMAIN_PART: LazyLock<DomainPart> =
 	LazyLock::new(|| DomainPart::new("commons.social").unwrap().into());

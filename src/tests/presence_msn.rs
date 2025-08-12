@@ -23,9 +23,8 @@ use crate::tests::templates::{
 
 use std::collections::HashMap;
 
-use jid::{BareJid, Jid};
 use tokio_xmpp::{
-	Element,
+	jid::BareJid,
 	parsers::{
 		muc::{
 			Muc, MucUser,
@@ -37,25 +36,23 @@ use tokio_xmpp::{
 
 #[tokio::test]
 async fn join() {
-	let join1: Element = Presence::new(PresenceType::None)
-		.with_from(Jid::Full(LOUISE_FULL1.clone()))
-		.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
-		.with_payloads(vec![Muc::new().into()])
-		.into();
+	let join1 = Presence::new(PresenceType::None)
+		.with_from(LOUISE_FULL1.clone())
+		.with_to(LOUISE_ROOM1_PART.clone())
+		.with_payloads(vec![Muc::new().into()]);
 
-	let join2: Element = Presence::new(PresenceType::None)
-		.with_from(Jid::Full(LOUISE_FULL2.clone()))
-		.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
-		.with_payloads(vec![Muc::new().into()])
-		.into();
+	let join2 = Presence::new(PresenceType::None)
+		.with_from(LOUISE_FULL2.clone())
+		.with_to(LOUISE_ROOM1_PART.clone())
+		.with_payloads(vec![Muc::new().into()]);
 
 	let mut component = TestComponent::new(vec![join1, join2]);
 	let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
 	component.expect(
 		Presence::new(PresenceType::None)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
-			.with_to(Jid::Full(LOUISE_FULL1.clone()))
+			.with_from(LOUISE_ROOM1_PART.clone())
+			.with_to(LOUISE_FULL1.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
@@ -63,13 +60,15 @@ async fn join() {
 						MucItem::new(Affiliation::Owner, Role::Moderator)
 							.with_jid(LOUISE_FULL1.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
 	);
 
 	component.expect_message(
-		Jid::Full(LOUISE_FULL1.clone()),
+		LOUISE_FULL1.clone().into(),
 		|_| (),
 		"Subject message for session1",
 	);
@@ -78,8 +77,8 @@ async fn join() {
 	// Participant1 presence for session2
 	component.expect(
 		Presence::new(PresenceType::None)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
-			.with_to(Jid::Full(LOUISE_FULL1.clone()))
+			.with_from(LOUISE_ROOM1_PART.clone())
+			.with_to(LOUISE_FULL1.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: Vec::new(),
@@ -89,6 +88,8 @@ async fn join() {
 						MucItem::new(Affiliation::Owner, Role::Moderator)
 							.with_jid(LOUISE_FULL2.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
@@ -97,8 +98,8 @@ async fn join() {
 	// Self-presence for session2
 	component.expect(
 		Presence::new(PresenceType::None)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
-			.with_to(Jid::Full(LOUISE_FULL2.clone()))
+			.with_from(LOUISE_ROOM1_PART.clone())
+			.with_to(LOUISE_FULL2.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![MucStatus::SelfPresence, MucStatus::AssignedNick],
@@ -108,13 +109,15 @@ async fn join() {
 						MucItem::new(Affiliation::Owner, Role::Moderator)
 							.with_jid(LOUISE_FULL2.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
 	);
 
 	component.expect_message(
-		Jid::Full(LOUISE_FULL2.clone()),
+		LOUISE_FULL2.clone().into(),
 		|_| (),
 		"Subject message for session2",
 	);
@@ -122,12 +125,12 @@ async fn join() {
 	handle_stanza(&mut component, &mut rooms).await.unwrap();
 
 	assert_eq!(rooms.len(), 1);
-	match rooms.get(&ROOM1_BARE) {
+	match rooms.get(&*ROOM1_BARE) {
 		Some(room) => {
 			assert_eq!(room.occupants.len(), 1);
 			assert_eq!(
 				room.occupants
-					.get(LOUISE_ROOM1_PART.resource_str())
+					.get(LOUISE_ROOM1_PART.resource().as_str())
 					.unwrap()
 					.sessions
 					.len(),
@@ -142,10 +145,9 @@ async fn join() {
 async fn leave() {
 	// Ensure the occupant is still valid even though a first session left
 
-	let leave: Element = Presence::new(PresenceType::Unavailable)
-		.with_from(Jid::Full(LOUISE_FULL2.clone())) // Not the first session
-		.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
-		.into();
+	let leave = Presence::new(PresenceType::Unavailable)
+		.with_from(LOUISE_FULL2.clone()) // Not the first session
+		.with_to(LOUISE_ROOM1_PART.clone());
 
 	let mut component = TestComponent::new(vec![leave]);
 	let mut rooms: HashMap<BareJid, Room> = HashMap::new();
@@ -167,8 +169,8 @@ async fn leave() {
 	// 110 to the leaving session
 	component.expect(
 		Presence::new(PresenceType::Unavailable)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
-			.with_to(Jid::Full(LOUISE_FULL2.clone()))
+			.with_from(LOUISE_ROOM1_PART.clone())
+			.with_to(LOUISE_FULL2.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![MucStatus::SelfPresence],
@@ -177,6 +179,8 @@ async fn leave() {
 							.with_jid(LOUISE_FULL1.clone()),
 						MucItem::new(Affiliation::Owner, Role::None).with_jid(LOUISE_FULL2.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
@@ -185,8 +189,8 @@ async fn leave() {
 	// Unavailable presence to the other MSN session with @jid of the leaving session
 	component.expect(
 		Presence::new(PresenceType::Unavailable)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
-			.with_to(Jid::Full(LOUISE_FULL1.clone()))
+			.with_from(LOUISE_ROOM1_PART.clone())
+			.with_to(LOUISE_FULL1.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![],
@@ -195,6 +199,8 @@ async fn leave() {
 							.with_jid(LOUISE_FULL1.clone()),
 						MucItem::new(Affiliation::Owner, Role::None).with_jid(LOUISE_FULL2.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
@@ -205,7 +211,7 @@ async fn leave() {
 
 	handle_stanza(&mut component, &mut rooms).await.unwrap();
 
-	let occupants = &rooms.get(&ROOM1_BARE).unwrap().occupants;
+	let occupants = &rooms.get(&*ROOM1_BARE).unwrap().occupants;
 	let louise = occupants.get(LOUISE_NICK);
 	assert!(louise.is_some());
 	assert_eq!(louise.unwrap().sessions.len(), 1);
@@ -228,18 +234,17 @@ async fn nickname_change_merge() {
 	);
 
 	// LOUISE_NICK2 merging with LOUISE_NICK
-	let update: Element = Presence::new(PresenceType::None)
-		.with_from(Jid::Full(LOUISE_FULL2.clone()))
-		.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
-		.into();
+	let update = Presence::new(PresenceType::None)
+		.with_from(LOUISE_FULL2.clone())
+		.with_to(LOUISE_ROOM1_PART.clone());
 
 	let mut component = TestComponent::new(vec![update]);
 
 	// Unavailable to self
 	component.expect(
 		Presence::new(PresenceType::Unavailable)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART2.clone()))
-			.with_to(Jid::Full(LOUISE_FULL2.clone()))
+			.with_from(LOUISE_ROOM1_PART2.clone())
+			.with_to(LOUISE_FULL2.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![MucStatus::SelfPresence, MucStatus::NewNick],
@@ -248,6 +253,8 @@ async fn nickname_change_merge() {
 							.with_nick(LOUISE_NICK)
 							.with_jid(LOUISE_FULL2.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
@@ -256,8 +263,8 @@ async fn nickname_change_merge() {
 	// Available to self
 	component.expect(
 		Presence::new(PresenceType::None)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
-			.with_to(Jid::Full(LOUISE_FULL2.clone()))
+			.with_from(LOUISE_ROOM1_PART.clone())
+			.with_to(LOUISE_FULL2.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![MucStatus::SelfPresence],
@@ -267,6 +274,8 @@ async fn nickname_change_merge() {
 						MucItem::new(Affiliation::Owner, Role::Moderator)
 							.with_jid(LOUISE_FULL2.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
@@ -275,8 +284,8 @@ async fn nickname_change_merge() {
 	// Unavailable to other MSN session
 	component.expect(
 		Presence::new(PresenceType::Unavailable)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART2.clone()))
-			.with_to(Jid::Full(LOUISE_FULL1.clone()))
+			.with_from(LOUISE_ROOM1_PART2.clone())
+			.with_to(LOUISE_FULL1.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![MucStatus::NewNick],
@@ -285,6 +294,8 @@ async fn nickname_change_merge() {
 							.with_nick(LOUISE_NICK)
 							.with_jid(LOUISE_FULL2.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
@@ -293,8 +304,8 @@ async fn nickname_change_merge() {
 	// Available to other MSN session
 	component.expect(
 		Presence::new(PresenceType::None)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
-			.with_to(Jid::Full(LOUISE_FULL1.clone()))
+			.with_from(LOUISE_ROOM1_PART.clone())
+			.with_to(LOUISE_FULL1.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![],
@@ -304,6 +315,8 @@ async fn nickname_change_merge() {
 						MucItem::new(Affiliation::Owner, Role::Moderator)
 							.with_jid(LOUISE_FULL2.clone()),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
@@ -312,14 +325,16 @@ async fn nickname_change_merge() {
 	// Unavailable to Sugako
 	component.expect(
 		Presence::new(PresenceType::Unavailable)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART2.clone()))
-			.with_to(Jid::Full(SUGAKO_FULL1.clone()))
+			.with_from(LOUISE_ROOM1_PART2.clone())
+			.with_to(SUGAKO_FULL1.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![MucStatus::NewNick],
 					items: vec![
 						MucItem::new(Affiliation::Owner, Role::None).with_nick(LOUISE_NICK),
 					],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),
@@ -328,12 +343,14 @@ async fn nickname_change_merge() {
 	// Available to Sugako
 	component.expect(
 		Presence::new(PresenceType::None)
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone()))
-			.with_to(Jid::Full(SUGAKO_FULL1.clone()))
+			.with_from(LOUISE_ROOM1_PART.clone())
+			.with_to(SUGAKO_FULL1.clone())
 			.with_payloads(vec![
 				MucUser {
 					status: vec![],
 					items: vec![MucItem::new(Affiliation::Owner, Role::Moderator)],
+					decline: None,
+					invite: None,
 				}
 				.into(),
 			]),

@@ -20,12 +20,13 @@ use crate::tests::templates::{COMPONENT_JID, LOUISE_FULL1, LOUISE_ROOM1_PART, RO
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
-use jid::{BareJid, FullJid, Jid};
 use tokio_xmpp::{
-	Element,
+	PrintRawXml, Stanza,
+	jid::{BareJid, FullJid, Jid},
+	minidom::Element,
 	parsers::{
 		disco::{DiscoInfoQuery, DiscoInfoResult, Feature},
-		iq::{Iq, IqType},
+		iq::Iq,
 		muc::Muc,
 		ping::Ping,
 		presence::{Presence, Type as PresenceType},
@@ -35,15 +36,14 @@ use tokio_xmpp::{
 
 #[tokio::test]
 async fn unimplemented() {
-	let disco: Element = Iq {
-		from: Some(Jid::Full(LOUISE_FULL1.clone())),
-		to: Some(Jid::Bare(COMPONENT_JID.clone())),
+	let disco = Iq::Get {
+		from: Some(LOUISE_FULL1.clone().into()),
+		to: Some(COMPONENT_JID.clone().into()),
 		id: String::from("disco"),
-		payload: IqType::Get(Element::builder("x", "urn:example:unimplemented").build()),
-	}
-	.into();
+		payload: Element::builder("x", "urn:example:unimplemented").build(),
+	};
 
-	let reply: Element = Iq::from_error(
+	let reply = Iq::from_error(
 		"disco",
 		StanzaError::new(
 			ErrorType::Cancel,
@@ -52,9 +52,8 @@ async fn unimplemented() {
 			"No handler defined for this kind of iq.",
 		),
 	)
-	.with_from(Jid::Bare(COMPONENT_JID.clone()))
-	.with_to(Jid::Full(LOUISE_FULL1.clone()))
-	.into();
+	.with_from(COMPONENT_JID.clone().into())
+	.with_to(LOUISE_FULL1.clone().into());
 
 	let mut component = TestComponent::new(vec![disco]);
 	let mut rooms: HashMap<BareJid, Room> = HashMap::new();
@@ -65,38 +64,40 @@ async fn unimplemented() {
 
 #[tokio::test]
 async fn self_ping_answer() {
-	let join: Element = Presence::new(PresenceType::None)
-		.with_from(Jid::Full(LOUISE_FULL1.clone()))
-		.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
-		.with_payloads(vec![Muc::new().into()])
-		.into();
+	let join = Stanza::Presence(
+		Presence::new(PresenceType::None)
+			.with_from(LOUISE_FULL1.clone())
+			.with_to(LOUISE_ROOM1_PART.clone())
+			.with_payloads(vec![Muc::new().into()]),
+	);
 
-	let disco: Element = Iq {
-		from: Some(Jid::Full(LOUISE_FULL1.clone())),
-		to: Some(Jid::Full(LOUISE_ROOM1_PART.clone())),
+	let disco = Stanza::Iq(Iq::Get {
+		from: Some(LOUISE_FULL1.clone().into()),
+		to: Some(LOUISE_ROOM1_PART.clone().into()),
 		id: String::from("disco"),
-		payload: IqType::Get(DiscoInfoQuery { node: None }.into()),
-	}
-	.into();
+		payload: DiscoInfoQuery { node: None }.into(),
+	});
 
-	let ping: Element = Iq {
-		from: Some(Jid::Full(LOUISE_FULL1.clone())),
-		to: Some(Jid::Full(LOUISE_ROOM1_PART.clone())),
+	let ping = Stanza::Iq(Iq::Get {
+		from: Some(LOUISE_FULL1.clone().into()),
+		to: Some(LOUISE_ROOM1_PART.clone().into()),
 		id: String::from("ping"),
-		payload: IqType::Get(Ping {}.into()),
-	}
-	.into();
+		payload: Ping {}.into(),
+	});
 
 	let mut component = TestComponent::new(vec![join, disco, ping]);
 	let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-	component.expect_presence(Jid::Full(LOUISE_FULL1.clone()), |_| (), "Self-presence");
-	component.expect_message(Jid::Full(LOUISE_FULL1.clone()), |_| (), "Subject");
+	component.expect_presence(LOUISE_FULL1.clone().into(), |_| (), "Self-presence");
+	component.expect_message(LOUISE_FULL1.clone().into(), |_| (), "Subject");
 
 	component.expect_iq(
-		Jid::Full(LOUISE_FULL1.clone()),
+		LOUISE_FULL1.clone().into(),
 		|iq| {
-			if let IqType::Result(Some(el)) = iq.payload {
+			if let Iq::Result {
+				payload: Some(el), ..
+			} = iq
+			{
 				if let Ok(result) = DiscoInfoResult::try_from(el) {
 					assert!(result.features.contains(&Feature {
 						var: String::from("http://jabber.org/protocol/muc#self-ping-optimization")
@@ -111,78 +112,83 @@ async fn self_ping_answer() {
 		"Disco",
 	);
 
-	component.expect(Into::<Element>::into(
-		Iq::empty_result(Jid::Full(LOUISE_FULL1.clone()), "ping")
-			.with_from(Jid::Full(LOUISE_ROOM1_PART.clone())),
-	));
+	component.expect(
+		Iq::empty_result(LOUISE_FULL1.clone().into(), "ping")
+			.with_from(LOUISE_ROOM1_PART.clone().into()),
+	);
 
 	handle_stanza(&mut component, &mut rooms).await.unwrap();
 }
 
 #[tokio::test]
 async fn self_ping_participant_non_existing() {
-	let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
+	let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
 	let roomjid = ROOM1_BARE.clone();
 	let participant1 = roomjid.with_resource_str("nick1").unwrap();
 
-	let ping: Element = Iq {
-		from: Some(realjid1.clone()),
-		to: Some(Jid::Full(participant1.clone())),
+	let ping = Iq::Get {
+		from: Some(realjid1.clone().into()),
+		to: Some(participant1.clone().into()),
 		id: String::from("ping"),
-		payload: IqType::Get(Ping {}.into()),
-	}
-	.into();
+		payload: Ping {}.into(),
+	};
 
 	let mut component = TestComponent::new(vec![ping]);
 	let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
-	component.expect(Into::<Element>::into(
+	component.expect(
 		Iq::from_error(
 			"ping",
 			StanzaError {
 				type_: ErrorType::Modify,
 				defined_condition: DefinedCondition::NotAcceptable,
-				by: Some(Jid::Bare(roomjid)),
+				by: Some(roomjid.into()),
 				texts: BTreeMap::new(),
 				other: None,
 			},
 		)
-		.with_to(realjid1.clone())
-		.with_from(Jid::Full(participant1.clone())),
-	));
+		.with_to(realjid1.into())
+		.with_from(participant1.into()),
+	);
 
 	handle_stanza(&mut component, &mut rooms).await.unwrap();
 }
 
 #[tokio::test]
 async fn ping_room() {
-	let realjid1 = Jid::Full(FullJid::from_str("foo@bar/qxx").unwrap());
+	let realjid1 = FullJid::from_str("foo@bar/qxx").unwrap();
 	let roomjid = ROOM1_BARE.clone();
 
-	let ping: Element = Iq {
-		from: Some(realjid1.clone()),
-		to: Some(Jid::Bare(roomjid.clone())),
+	let ping = Iq::Get {
+		from: Some(realjid1.clone().into()),
+		to: Some(roomjid.clone().into()),
 		id: String::from("ping"),
-		payload: IqType::Get(Ping {}.into()),
-	}
-	.into();
+		payload: Ping {}.into(),
+	};
 
 	let mut component = TestComponent::new(vec![ping]);
 	let mut rooms: HashMap<BareJid, Room> = HashMap::new();
 
 	component.expect_iq(
-		realjid1.clone(),
+		realjid1.clone().into(),
 		move |iq| {
 			let from = roomjid.clone();
 			let to = realjid1.clone();
-			assert_eq!(iq.from.unwrap(), Jid::Bare(from));
-			assert_eq!(iq.to.unwrap(), to);
-			match iq.payload {
-				IqType::Error(err) => {
-					assert_eq!(err.type_, ErrorType::Cancel);
-					assert_eq!(err.defined_condition, DefinedCondition::ServiceUnavailable);
+			assert_eq!(iq.from().unwrap(), &Jid::from(from));
+			assert_eq!(iq.to().unwrap(), &Jid::from(to));
+			match iq {
+				Iq::Error {
+					error: StanzaError {
+						type_,
+						defined_condition,
+						..
+					},
+					..
+				} => {
+					assert_eq!(type_, ErrorType::Cancel);
+					assert_eq!(defined_condition, DefinedCondition::ServiceUnavailable);
 				}
-				payload => panic!("Unexpected payload for iq ping reply: {:?}", payload),
+				_ => panic!("Unexpected payload for iq ping reply: {}", PrintRawXml(&iq)),
 			}
 		},
 		"ServiceUnavailable iq error",

@@ -14,10 +14,9 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 use crate::error::Error;
-use jid::Jid;
 use std::convert::TryFrom;
 use std::ops::{Deref, DerefMut};
-use tokio_xmpp::parsers::presence::Presence;
+use tokio_xmpp::{jid::Jid, parsers::presence::Presence};
 
 /// Presence that has a FullJid as destination (to).
 #[derive(Debug, Clone, PartialEq)]
@@ -27,10 +26,14 @@ impl TryFrom<Presence> for PresenceFull {
 	type Error = Error;
 
 	fn try_from(presence: Presence) -> Result<Self, Self::Error> {
-		match (&presence.from, &presence.to) {
-			(Some(Jid::Full(_)), Some(Jid::Full(_))) => (),
-			(Some(Jid::Full(_)), _) => return Err(Error::InvalidDestinationJid),
-			(_, Some(Jid::Full(_))) => return Err(Error::InvalidOriginJid),
+		let (from, to) = (
+			presence.from.as_ref().map(Jid::try_as_full),
+			presence.to.as_ref().map(Jid::try_as_full),
+		);
+		match (from, to) {
+			(Some(Ok(_)), Some(Ok(_))) => (),
+			(Some(Ok(_)), _) => return Err(Error::InvalidDestinationJid),
+			(_, Some(Ok(_))) => return Err(Error::InvalidOriginJid),
 			_ => return Err(Error::InvalidOriginJid),
 		}
 

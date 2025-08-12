@@ -22,27 +22,27 @@ use crate::error::Error;
 use crate::room::Room;
 
 use std::collections::{BTreeMap, HashMap};
-use std::str::FromStr;
 
 use futures::stream::StreamExt;
-use jid::{BareJid, Jid};
 use log::{debug, error};
 use tokio_xmpp::{
-	Element,
+	PrintRawXml, Stanza,
+	jid::{BareJid, FullJid, Jid},
+	minidom::Element,
 	parsers::{
 		disco::{DiscoInfoQuery, DiscoInfoResult, Feature, Identity},
-		iq::{Iq, IqType},
+		iq::Iq,
 		message::Message,
 		ns,
-		ping::Ping,
-		presence::Presence,
 		stanza_error::{DefinedCondition, ErrorType, StanzaError},
 	},
 };
 
 async fn handle_iq_disco<C: ComponentTrait>(
 	component: &mut C,
-	iq: Iq,
+	from: Jid,
+	to: Jid,
+	id: &str,
 	payload: Element,
 ) -> Result<(), Error> {
 	match DiscoInfoQuery::try_from(payload) {
@@ -60,9 +60,9 @@ async fn handle_iq_disco<C: ComponentTrait>(
 				features,
 				extensions,
 			};
-			let reply = Iq::from_result(iq.id, Some(payload))
-				.with_from(iq.to.unwrap())
-				.with_to(iq.from.unwrap());
+			let reply = Iq::from_result(id, Some(payload))
+				.with_from(to.clone())
+				.with_to(from.clone());
 			component.send_stanza(reply).await?;
 		}
 		Ok(DiscoInfoQuery { .. }) => {
@@ -72,9 +72,9 @@ async fn handle_iq_disco<C: ComponentTrait>(
 				"en",
 				String::from("Unknown disco#info node"),
 			);
-			let reply = Iq::from_error(iq.id, error)
-				.with_from(iq.to.unwrap())
-				.with_to(iq.from.unwrap());
+			let reply = Iq::from_error(id, error)
+				.with_from(to.clone())
+				.with_to(from.clone());
 			component.send_stanza(reply).await?;
 		}
 		Err(err) => error!("Failed to parse iq: {}", err),
@@ -85,72 +85,70 @@ async fn handle_iq_disco<C: ComponentTrait>(
 
 async fn handle_iq_ping<C: ComponentTrait>(
 	component: &mut C,
-	iq: Iq,
-	payload: Element,
+	from: Jid,
+	to: Jid,
+	id: &str,
 	rooms: &mut HashMap<BareJid, Room>,
 ) -> Result<(), Error> {
-	match Ping::try_from(payload) {
-		Ok(_) => {
-			let from = iq.from.clone().unwrap();
-			let to = iq.to.unwrap();
-			let success = Iq::empty_result(iq.from.as_ref().unwrap().clone(), iq.id.clone())
-				.with_to(from.clone());
+	let success = Iq::Result {
+		from: None,
+		to: Some(from.clone()),
+		id: id.to_string(),
+		payload: None,
+	};
 
-			// Pinging a participant. The resource needs to be currently joined.
-			if let Jid::Full(participant) = to.clone() {
-				// TODO: Reply from participant if joined and nick is correct
-				let bare = BareJid::from(to.clone().to_bare());
-				let nick = participant.resource_str();
-				if let Some(room) = rooms.get(&bare)
-					&& room.is_joined(&participant)
-					&& let Some(occupant) = room.occupants.get(nick)
-				{
-					if occupant.contains(&from) {
-						let success = success.clone().with_from(Jid::Full(participant));
-						component.send_stanza(success).await?;
-						return Ok(());
-					}
-
-					return Ok(());
-				}
-			} else if let Jid::Bare(to) = to.clone() {
-				// Pinging the component
-				if to.node().is_none() {
-					let domain = BareJid::from_str(to.domain_str()).unwrap();
-					let success = success.clone().with_from(Jid::Bare(domain));
-					component.send_stanza(success).await?;
-				// Pinging a room. User is required to have an affiliation other than none if
-				// member-only.
-				} else {
-					return Err(Error::UnhandledIq(String::from(
-						"Pinging a room is not yet supported",
-					)));
-				}
-
+	// Pinging a participant. The resource needs to be currently joined.
+	if let Ok(participant) = to.try_as_full() {
+		// TODO: Reply from participant if joined and nick is correct
+		let bare = BareJid::from(to.clone().to_bare());
+		let nick = participant.resource().as_str();
+		if let Some(room) = rooms.get(&bare)
+			&& room.is_joined(&*participant)
+			&& let Some(occupant) = room.occupants.get(nick)
+		{
+			if occupant.contains(&from) {
+				let success = success
+					.clone()
+					.with_from(FullJid::from(participant.clone()).into());
+				component.send_stanza(success).await?;
 				return Ok(());
 			}
 
-			let error = Iq::from_error(
-				iq.id,
-				StanzaError {
-					type_: ErrorType::Modify,
-					defined_condition: DefinedCondition::NotAcceptable,
-					by: Some(Jid::Bare(BareJid::from(to.to_bare()))),
-					texts: BTreeMap::new(),
-					other: None,
-				},
-			)
-			.with_to(from.clone())
-			.with_from(to);
-			component.send_stanza(error).await?;
+			return Ok(());
+		}
+	} else {
+		let to = to.to_bare();
+		// Pinging the component
+		if to.node().is_none() {
+			let domain = Jid::from_parts(None, to.domain(), None);
+			let success = success.clone().with_from(domain);
+			component.send_stanza(success).await?;
+		// Pinging a room. User is required to have an affiliation other than none if
+		// member-only.
+		} else {
+			return Err(Error::UnhandledIq(String::from(
+				"Pinging a room is not yet supported",
+			)));
+		}
 
-			Ok(())
-		}
-		Err(err) => {
-			error!("Failed to parse iq as ping: {}", err);
-			Err(err.into())
-		}
+		return Ok(());
 	}
+
+	let error = Iq::from_error(
+		id,
+		StanzaError {
+			type_: ErrorType::Modify,
+			defined_condition: DefinedCondition::NotAcceptable,
+			by: Some(to.to_bare().into()),
+			texts: BTreeMap::new(),
+			other: None,
+		},
+	)
+	.with_to(from.clone())
+	.with_from(to.clone());
+	component.send_stanza(error).await?;
+
+	Ok(())
 }
 
 async fn handle_iq<C: ComponentTrait>(
@@ -158,20 +156,35 @@ async fn handle_iq<C: ComponentTrait>(
 	iq: Iq,
 	rooms: &mut HashMap<BareJid, Room>,
 ) -> Result<(), Error> {
-	match iq.payload {
-		IqType::Get(ref payload) => {
+	match iq {
+		Iq::Get {
+			ref from,
+			ref to,
+			ref id,
+			ref payload,
+		} => {
 			let iq_result = {
+				if from.is_none() || to.is_none() {
+					panic!(
+						"Iq with empty @from and/or @to received. {}",
+						PrintRawXml(&iq)
+					);
+				}
+
+				let to = to.clone().unwrap();
+				let from = from.clone().unwrap();
+
 				if payload.is("query", ns::DISCO_INFO) {
-					handle_iq_disco(component, iq.clone(), payload.clone()).await
+					handle_iq_disco(component, from.clone(), to.clone(), &id, payload.clone()).await
 				} else if payload.is("ping", ns::PING) {
-					handle_iq_ping(component, iq.clone(), payload.clone(), rooms).await
+					handle_iq_ping(component, from.clone(), to.clone(), &id, rooms).await
 				} else {
 					// We MUST answer unhandled get iqs with a service-unavailable error.
 					handle_unhandled_iq(
 						component,
-						iq.id.clone(),
-						iq.to.clone().unwrap(),
-						iq.from.clone().unwrap(),
+						id.to_string(),
+						to.clone(),
+						from.clone(),
 						"en",
 						"No handler defined for this kind of iq.",
 					)
@@ -184,9 +197,9 @@ async fn handle_iq<C: ComponentTrait>(
 				Err(Error::UnhandledIq(desc)) => {
 					handle_unhandled_iq(
 						component,
-						iq.id,
-						iq.to.unwrap(),
-						iq.from.unwrap(),
+						id.to_string(),
+						to.clone().unwrap(),
+						from.clone().unwrap(),
 						"en",
 						desc.as_str(),
 					)
@@ -215,8 +228,8 @@ async fn handle_unhandled_iq<C: ComponentTrait>(
 		lang,
 		desc,
 	);
-	let iq: Element = Iq::from_error(id, error).with_from(from).with_to(to).into();
-	component.send_stanza(iq).await
+	let iq = Iq::from_error(id, error).with_from(from).with_to(to);
+	component.send_stanza(Stanza::Iq(iq)).await
 }
 
 async fn handle_message<C: ComponentTrait>(
@@ -230,17 +243,18 @@ pub async fn handle_stanza<C: ComponentTrait>(
 	component: &mut C,
 	rooms: &mut HashMap<BareJid, Room>,
 ) -> Result<(), Error> {
-	while let Some(elem) = component.next().await {
-		debug!("RECV {}", String::from(&elem));
-		if elem.is("iq", ns::COMPONENT_ACCEPT) {
-			let iq = Iq::try_from(elem).unwrap();
-			handle_iq(component, iq, rooms).await?;
-		} else if elem.is("message", ns::COMPONENT_ACCEPT) {
-			let message = Message::try_from(elem).unwrap();
-			handle_message(component, message).await?;
-		} else if elem.is("presence", ns::COMPONENT_ACCEPT) {
-			let presence = Presence::try_from(elem).unwrap();
-			handle_presence(component, presence, rooms).await?;
+	while let Some(st) = component.next().await {
+		debug!("RECV {}", PrintRawXml(&st));
+		match st {
+			Stanza::Iq(iq) => {
+				handle_iq(component, iq, rooms).await?;
+			}
+			Stanza::Message(message) => {
+				handle_message(component, message).await?;
+			}
+			Stanza::Presence(presence) => {
+				handle_presence(component, presence, rooms).await?;
+			}
 		}
 	}
 

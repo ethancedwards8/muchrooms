@@ -16,8 +16,11 @@
 use crate::error::Error;
 use crate::presence::PresenceFull;
 
-use jid::{FullJid, Jid};
-use tokio_xmpp::{Element, parsers::presence::Presence};
+use tokio_xmpp::{
+	jid::{FullJid, Jid},
+	minidom::Element,
+	parsers::presence::Presence,
+};
 
 pub type Nick = String;
 
@@ -46,21 +49,21 @@ impl Session {
 	}
 
 	pub fn real(&self) -> &FullJid {
-		match &self.presence.from {
-			Some(Jid::Full(full)) => &full,
+		match &self.presence.from.as_ref().map(Jid::try_as_full) {
+			Some(Ok(full)) => &full,
 			_ => unreachable!(),
 		}
 	}
 
 	pub fn participant(&self) -> &FullJid {
-		match &self.presence.to {
-			Some(Jid::Full(full)) => &full,
+		match &self.presence.to.as_ref().map(Jid::try_as_full) {
+			Some(Ok(full)) => &full,
 			_ => unreachable!(),
 		}
 	}
 
 	pub fn fill_presence(&self, presence: &mut Presence) {
-		presence.priority = self.presence.priority;
+		presence.priority = self.presence.priority.clone();
 		presence.show = self.presence.show.clone();
 		presence.statuses = self.presence.statuses.clone();
 		for elem in self.presence.payloads.clone().into_iter() {
@@ -100,7 +103,6 @@ mod tests {
 	use super::*;
 	use crate::tests::templates::{LOUISE_FULL1, LOUISE_ROOM1_PART};
 	use chrono::{FixedOffset, Utc};
-	use jid::Jid;
 	use tokio_xmpp::parsers::{
 		date::DateTime,
 		idle::Idle,
@@ -116,13 +118,15 @@ mod tests {
 
 		let presence = PresenceFull::try_from(
 			Presence::new(PresenceType::None)
-				.with_from(Jid::Full(LOUISE_FULL1.clone()))
-				.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
+				.with_from(LOUISE_FULL1.clone())
+				.with_to(LOUISE_ROOM1_PART.clone())
 				.with_payloads(vec![
 					Muc::new().into(),
 					MucUser {
 						status: vec![],
 						items: vec![],
+						decline: None,
+						invite: None,
 					}
 					.into(),
 					idle.clone().into(),
@@ -132,8 +136,8 @@ mod tests {
 
 		let result = PresenceFull::try_from(
 			Presence::new(PresenceType::None)
-				.with_from(Jid::Full(LOUISE_FULL1.clone()))
-				.with_to(Jid::Full(LOUISE_ROOM1_PART.clone()))
+				.with_from(LOUISE_FULL1.clone())
+				.with_to(LOUISE_ROOM1_PART.clone())
 				.with_payloads(vec![idle.into()]),
 		)
 		.unwrap();

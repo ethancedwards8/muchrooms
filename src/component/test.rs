@@ -27,7 +27,6 @@ use std::thread;
 use async_trait::async_trait;
 use diff;
 use futures::{Stream, task::Poll};
-use jid::Jid;
 use log::debug;
 use syntect::{
 	easy::HighlightLines,
@@ -36,26 +35,26 @@ use syntect::{
 	util::{LinesWithEndings, as_24_bit_terminal_escaped},
 };
 use tokio_xmpp::{
-	Element,
-	parsers::{iq::Iq, message::Message, presence::Presence},
+	PrintRawXml, Stanza,
+	jid::Jid,
+	minidom::Element,
+	parsers::{iq::Iq, message::Message, ns, presence::Presence},
 };
 
 enum Expect {
-	/// Simple Element
-	Element(TestElement),
-	/// Callback taking an Iq, with a description alongside
+	/// Simple Stanza
+	Stanza(Stanza),
+	/// Callback taking a Stanza with a description alongside
 	Iq(Box<dyn FnOnce(Iq) + Send + 'static>, String),
-	/// Callback taking a Presence, with a description alongside
-	Presence(Box<dyn FnOnce(Presence) + Send + 'static>, String),
-	/// Callback taking a Message, with a description alongside
 	Message(Box<dyn FnOnce(Message) + Send + 'static>, String),
+	Presence(Box<dyn FnOnce(Presence) + Send + 'static>, String),
 }
 
 impl fmt::Debug for Expect {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		write!(f, "Expect::")?;
 		match self {
-			Expect::Element(el) => write!(f, "Element({})", String::from(el)),
+			Expect::Stanza(st) => write!(f, "Stanza({})", PrintRawXml(st)),
 			Expect::Iq(_, desc) => write!(f, "Iq(<cb>, {})", desc),
 			Expect::Message(_, desc) => write!(f, "Message(<cb>, {})", desc),
 			Expect::Presence(_, desc) => write!(f, "Presence(<cb>, {})", desc),
@@ -122,21 +121,40 @@ impl From<Message> for TestElement {
 	}
 }
 
+impl From<TestElement> for Stanza {
+	fn from(elem: TestElement) -> Self {
+		if elem.0.is("iq", ns::DEFAULT_NS) {
+			let iq = Iq::try_from(elem.0).unwrap();
+			return Stanza::Iq(iq);
+		}
+		if elem.0.is("message", ns::DEFAULT_NS) {
+			let msg = Message::try_from(elem.0).unwrap();
+			return Stanza::Message(msg);
+		}
+		if elem.0.is("presence", ns::DEFAULT_NS) {
+			let presence = Presence::try_from(elem.0).unwrap();
+			return Stanza::Presence(presence);
+		} else {
+			unreachable!()
+		}
+	}
+}
+
 #[derive(Debug)]
 pub struct Component {
-	in_buffer: VecDeque<TestElement>,
+	in_buffer: VecDeque<Stanza>,
 	expect_buffer: HashMap<Jid, VecDeque<Expect>>,
 }
 
 impl Component {
-	pub fn new(in_buffer: Vec<Element>) -> Self {
+	pub fn new<S: Into<Stanza>>(in_buffer: Vec<S>) -> Self {
 		let _ = env_logger::builder().is_test(true).try_init();
 
 		Component {
 			in_buffer: VecDeque::from(
 				in_buffer
 					.into_iter()
-					.map(|el| TestElement(el))
+					.map(|st| Into::<Stanza>::into(st))
 					.collect::<Vec<_>>(),
 			),
 			expect_buffer: HashMap::new(),
@@ -155,14 +173,28 @@ impl Component {
 	}
 
 	/// Adds elements to be expected, in the order they're being added
-	pub fn expect<E: Into<TestElement>>(&mut self, el: E) {
-		let element: TestElement = el.into();
-		let dest: Jid = match element.attr("to") {
-			Some(to) => to.parse().unwrap(),
-			None => panic!("A destination Jid is needed on expected stanzas"),
+	pub fn expect<S: Into<Stanza>>(&mut self, st: S) {
+		let stanza: Stanza = st.into();
+
+		let dest: Jid = {
+			let to = match stanza {
+				Stanza::Iq(ref iq) => match iq {
+					Iq::Get { to, .. }
+					| Iq::Set { to, .. }
+					| Iq::Error { to, .. }
+					| Iq::Result { to, .. } => to,
+				},
+				Stanza::Message(Message { ref to, .. }) => to,
+				Stanza::Presence(Presence { ref to, .. }) => to,
+			};
+
+			match to {
+				Some(to) => to.clone(),
+				None => panic!("A destination Jid is needed on outgoing stanzas"),
+			}
 		};
 
-		self.add_expect(dest, Expect::Element(element.into()))
+		self.add_expect(dest, Expect::Stanza(stanza))
 	}
 
 	pub fn expect_iq<F: FnOnce(Iq) + Send + 'static, S: Into<String>>(
@@ -293,11 +325,25 @@ impl Component {
 		)
 	}
 
-	fn send_stanza_inner<E: Into<TestElement> + Send>(&mut self, el: E) -> Result<(), Error> {
-		let out: TestElement = el.into();
-		let dest: Jid = match out.attr("to") {
-			Some(to) => to.parse().unwrap(),
-			None => panic!("A destination Jid is needed on outgoing stanzas"),
+	fn send_stanza_inner<S: Into<Stanza> + Send>(&mut self, st: S) -> Result<(), Error> {
+		let actual: Stanza = st.into();
+
+		let dest: Jid = {
+			let to = match actual {
+				Stanza::Iq(ref iq) => match iq {
+					Iq::Get { to, .. }
+					| Iq::Set { to, .. }
+					| Iq::Error { to, .. }
+					| Iq::Result { to, .. } => to,
+				},
+				Stanza::Message(Message { ref to, .. }) => to,
+				Stanza::Presence(Presence { ref to, .. }) => to,
+			};
+
+			match to {
+				Some(to) => to.clone(),
+				None => panic!("A destination Jid is needed on outgoing stanzas"),
+			}
 		};
 
 		let empty_buf = match self.expect_buffer.get_mut(&dest) {
@@ -305,47 +351,50 @@ impl Component {
 				let expected = buf.pop_front();
 
 				match expected {
-					Some(expected) => match expected {
-						Expect::Element(el) => {
-							let (expected, actual) = (String::from(&el), String::from(&out));
-							debug!("{}", Component::compare_hl(&expected, &actual));
+					Some(expected) => match (expected, actual) {
+						(Expect::Stanza(expected), actual) => {
 							if expected != actual {
+								debug!(
+									"Expected: {}\nActual: {}",
+									PrintRawXml(&expected),
+									PrintRawXml(&actual),
+								);
 								panic!("assertion failed: `(actual == expected)`")
 							}
 						}
-						Expect::Iq(cb, _) => match Iq::try_from(out.0.clone()) {
-							Ok(iq) => cb(iq),
-							_ => panic!(
+						(Expect::Iq(cb, _), Stanza::Iq(iq)) => cb(iq),
+						(Expect::Iq(_, _), st) => {
+							panic!(
 								"Mismatch stanza type. Expected iq, got: {}",
-								Component::hl(String::from(&out))
-							),
-						},
-						Expect::Message(cb, _) => match Message::try_from(out.0.clone()) {
-							Ok(message) => cb(message),
-							_ => panic!(
+								PrintRawXml(&st),
+							)
+						}
+						(Expect::Message(cb, _), Stanza::Message(msg)) => cb(msg),
+						(Expect::Message(_, _), st) => {
+							panic!(
 								"Mismatch stanza type. Expected message, got: {}",
-								Component::hl(String::from(&out))
-							),
-						},
-						Expect::Presence(cb, _) => match Presence::try_from(out.0.clone()) {
-							Ok(presence) => cb(presence),
-							_ => panic!(
+								PrintRawXml(&st),
+							)
+						}
+						(Expect::Presence(cb, _), Stanza::Presence(presence)) => cb(presence),
+						(Expect::Presence(_, _), st) => {
+							panic!(
 								"Mismatch stanza type. Expected presence, got: {}",
-								Component::hl(String::from(&out))
-							),
-						},
+								PrintRawXml(&st),
+							)
+						}
 					},
 					None => panic!(
-						"Missing matching expected element: {:?}",
-						Component::hl(&out)
+						"Missing matching expected element: {}",
+						PrintRawXml(&actual)
 					),
 				};
 				// Do we need to remove the empty VecDeque from the HashMap?
 				buf.is_empty()
 			}
 			None => panic!(
-				"Missing matching expected element: {:?}",
-				Component::hl(&out)
+				"Missing matching expected element: {}",
+				PrintRawXml(&actual)
 			),
 		};
 
@@ -358,11 +407,11 @@ impl Component {
 }
 
 impl Stream for Component {
-	type Item = Element;
+	type Item = Stanza;
 
 	fn poll_next(mut self: Pin<&mut Self>, _cx: &mut Context) -> Poll<Option<Self::Item>> {
 		while self.in_buffer.len() > 0 {
-			return Poll::Ready(self.in_buffer.pop_front().map(|el| el.0));
+			return Poll::Ready(self.in_buffer.pop_front());
 		}
 
 		Poll::Ready(None)
@@ -385,14 +434,14 @@ impl Drop for Component {
 
 #[async_trait]
 impl ComponentTrait for Component {
-	async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
-		self.send_stanza_inner(el.into())
+	async fn send_stanza<S: Into<Stanza> + Send>(&mut self, st: S) -> Result<(), Error> {
+		self.send_stanza_inner(st.into())
 	}
 }
 
 #[async_trait]
 impl ComponentTrait for &mut Component {
-	async fn send_stanza<E: Into<Element> + Send>(&mut self, el: E) -> Result<(), Error> {
-		self.send_stanza_inner(el.into())
+	async fn send_stanza<S: Into<Stanza> + Send>(&mut self, st: S) -> Result<(), Error> {
+		self.send_stanza_inner(st.into())
 	}
 }
