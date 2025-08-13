@@ -13,7 +13,7 @@ with other activities, please be patient with us too.
 If you're interested in submitting changes via the forge, please **ask for an
 account**. We also accept patches series (`git format-patch my-series..main`)
 or git bundles (`git bundle create my-series.bundle my-series..main`). For any
-technical issue with git, don't hesitate to ask for advise in the channel.
+technical issue with git, don't hesitate to ask for advice in the channel.
 
 ## General guidelines
 
