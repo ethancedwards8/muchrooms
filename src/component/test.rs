@@ -37,9 +37,11 @@ use tokio_xmpp::{
 enum Expect {
 	/// Simple Stanza
 	Stanza(Stanza),
-	/// Callback taking a Stanza with a description alongside
+	/// Callback taking an Iq with a description alongside
 	Iq(Box<dyn FnOnce(Iq) + Send + 'static>, String),
+	/// Callback taking a Message with a description alongside
 	Message(Box<dyn FnOnce(Message) + Send + 'static>, String),
+	/// Callback taking a Presence with a description alongside
 	Presence(Box<dyn FnOnce(Presence) + Send + 'static>, String),
 }
 
