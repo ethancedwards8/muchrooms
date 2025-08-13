@@ -10,6 +10,11 @@ before you start working on a feature, to **see if it aligns with our goals**.
 We'll do our best to review and discuss changes with you but we're also humans
 with other activities, please be patient with us too.
 
+If you're interested in submitting changes via the forge, please **ask for an
+account**. We also accept patches series (`git format-patch my-series..main`)
+or git bundles (`git bundle create my-series.bundle my-series..main`). For any
+technical issue with git, don't hesitate to ask for advise in the channel.
+
 ## General guidelines
 
 The project is still **in development**, and while this is the case we adopt a
